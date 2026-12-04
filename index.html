@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <!-- Mantiene fija la distribución y proporciones de computadora en dispositivos móviles -->
+  <meta name="viewport" content="width=1024, user-scalable=no" />
   <title>Visor 3D Interactivo - Submallas, Materiales y Medición</title>
   <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
   <style>
@@ -17,6 +18,7 @@
     body, html {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background-color: #0f172a;
     }
@@ -25,6 +27,7 @@
       position: relative;
       width: 100%;
       height: 100%;
+      height: 100dvh;
     }
 
     #contenedor-iframe, iframe {
@@ -117,11 +120,11 @@
     }
 
     /* =====================================================================
-       PANEL LATERAL DERECHO: PESTAÑAS + OJO GLOBAL + LISTAS DESPLEGABLES
+       ESQUINA SUPERIOR DERECHA: SUBMALLAS Y MATERIALES
        ===================================================================== */
     #panel-derecho {
       position: absolute;
-      top: 98px;
+      top: 14px;
       right: 12px;
       z-index: 30;
       display: flex;
@@ -235,7 +238,8 @@
       flex-direction: column;
       gap: 5px;
       width: 100%;
-      max-height: 25vh;
+      max-height: 36vh;
+      max-height: calc(100dvh - 290px);
       overflow-y: auto;
       padding: 6px;
       border-radius: 11px;
@@ -372,13 +376,13 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID (ELEVADO 1.5 BOTONES)
+       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID 
        ===================================================================== */
     #btn-modelo {
       position: absolute;
-      bottom: 85px;
+      bottom: 58px;
       left: 12px;
-      z-index: 25;
+      z-index: 35;
       width: 112px;
       min-height: 46px;
       padding: 6px 10px;
@@ -392,13 +396,13 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN (ELEVADA 1.5 BOTONES)
+       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN 
        ===================================================================== */
     #columna-medir {
       position: absolute;
-      bottom: 85px;
+      bottom: 58px;
       right: 12px;
-      z-index: 25;
+      z-index: 35;
       width: 136px;
       display: flex;
       flex-direction: column;
@@ -412,7 +416,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Mismo ancho (100%) y alto (46px) que el botón Medir */
     #btn-borrar {
       display: none;
       width: 100%;
@@ -571,7 +574,7 @@
     <div id="badge-medicion"></div>
   </div>
 
-  <!-- Panel lateral derecho en acordeón (Submallas y Materiales + Ojos globales) -->
+  <!-- Esquina superior derecha en acordeón  -->
   <div id="panel-derecho">
     <!-- Bloque 1: Submallas -->
     <div class="bloque-acordeon">
@@ -601,7 +604,7 @@
   <!-- Esquina inferior izquierda: Modelo ID -->
   <button id="btn-modelo">Modelo ID</button>
 
-  <!-- Esquina inferior derecha: Medir + Borrar contextual -->
+  <!-- Esquina inferior derecha:  -->
   <div id="columna-medir">
     <button id="btn-borrar">Borrar medición</button>
     <button id="btn-medir">Medir</button>
@@ -1257,8 +1260,8 @@
     if (modoMedicion && puntos.length === 1) {
       badgeP1.style.display = 'block';
       badgeP1.textContent = puntos[0].enPantalla
-        ? '📍 Punto P1 fijado — Elige P2'
-        : '📍 Punto P1 guardado en 3D — Elige el punto P2';
+        ? '📍 Punto P1 fijado — Toca P2 o rota el modelo'
+        : '📍 Punto P1 guardado en 3D — Toca el punto P2';
     } else {
       badgeP1.style.display = 'none';
     }
