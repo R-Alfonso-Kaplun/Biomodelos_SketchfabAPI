@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Visor 3D Interactivo - Submallas, Materiales y Medición</title>
+  <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+
+    #contenedor-visor {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #contenedor-iframe, iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      z-index: 1;
+    }
+
+    /* Capa vectorial sobre el visor 3D */
+    #capa-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 15;
+      transform: translateZ(0);
+    }
+
+    /* Panel superior con estado, indicador P1 activo y última medición */
+    #panel-superior {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      width: 92%;
+      max-width: 460px;
+      pointer-events: none;
+    }
+
+    #panel-estado {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    #badge-p1 {
+      display: none;
+      background: rgba(217, 119, 6, 0.95);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 230, 138, 0.65);
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.45);
+    }
+
+    #badge-medicion {
+      display: none;
+      background: rgba(2, 132, 199, 0.95);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(186, 230, 253, 0.55);
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.45);
+    }
+
+    button {
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    /* =====================================================================
+       PANEL LATERAL DERECHO: PESTAÑAS + OJO GLOBAL + LISTAS DESPLEGABLES
+       ===================================================================== */
+    #panel-derecho {
+      position: absolute;
+      top: 98px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .bloque-acordeon {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      width: 200px;
+      pointer-events: none;
+    }
+
+    .fila-cabecera-acordeon {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      width: 100%;
+      pointer-events: auto;
+    }
+
+    .btn-lateral {
+      flex: 1;
+      height: 46px;
+      padding: 5px 8px;
+      border-radius: 11px;
+      font-size: 12px;
+      line-height: 1.2;
+      background-color: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(8px);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .btn-lateral .btn-titulo {
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .btn-lateral .btn-contador {
+      font-size: 11px;
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    .btn-lateral.activo {
+      background-color: #0369a1;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+
+    .btn-lateral.activo .btn-contador {
+      color: #e0f2fe;
+    }
+
+    .btn-ojo-global {
+      width: 46px;
+      height: 46px;
+      border-radius: 11px;
+      background-color: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-ojo-global svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .btn-ojo-global.estado-oculto {
+      background-color: rgba(30, 41, 59, 0.72);
+      border-color: rgba(148, 163, 184, 0.25);
+      color: #94a3b8;
+      opacity: 0.45;
+    }
+
+    .btn-ojo-global.sin-items {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    @keyframes desplegar-abajo {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .lista-acordeon {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      max-height: 25vh;
+      overflow-y: auto;
+      padding: 6px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      animation: desplegar-abajo 0.16s ease-out;
+    }
+
+    .lista-acordeon.abierto {
+      display: flex;
+    }
+
+    .lista-acordeon::-webkit-scrollbar {
+      width: 4px;
+    }
+    .lista-acordeon::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+
+    .mensaje-vacio {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+      padding: 8px 4px;
+      line-height: 1.3;
+    }
+
+    .item-submalla {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .nombre-item {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .nombre-item.oculto {
+      color: #64748b;
+      text-decoration: line-through;
+    }
+
+    .item-material {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-height: 44px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .mat-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .muestra-color {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      flex-shrink: 0;
+    }
+
+    .valor-opacidad {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #94a3b8;
+      min-width: 30px;
+      text-align: right;
+    }
+
+    .mat-controles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    input[type="range"].slider-opacidad {
+      flex: 1;
+      height: 16px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .btn-ojo {
+      width: 26px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-ojo svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .btn-ojo.estado-oculto {
+      background: rgba(51, 65, 85, 0.45);
+      border-color: rgba(148, 163, 184, 0.25);
+      color: #94a3b8;
+      opacity: 0.42;
+    }
+
+    /* =====================================================================
+       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID (ELEVADO 1.5 BOTONES)
+       ===================================================================== */
+    #btn-modelo {
+      position: absolute;
+      bottom: 85px;
+      left: 12px;
+      z-index: 25;
+      width: 112px;
+      min-height: 46px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      background-color: rgba(30, 41, 59, 0.94);
+      backdrop-filter: blur(8px);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    /* =====================================================================
+       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN (ELEVADA 1.5 BOTONES)
+       ===================================================================== */
+    #columna-medir {
+      position: absolute;
+      bottom: 85px;
+      right: 12px;
+      z-index: 25;
+      width: 136px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    @keyframes aparecer-subboton {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mismo ancho (100%) y alto (46px) que el botón Medir */
+    #btn-borrar {
+      display: none;
+      width: 100%;
+      min-height: 46px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      font-size: 14px;
+      white-space: nowrap;
+      background-color: rgba(30, 41, 59, 0.94);
+      backdrop-filter: blur(8px);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      animation: aparecer-subboton 0.16s ease-out;
+    }
+
+    #btn-medir {
+      width: 100%;
+      min-height: 46px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      font-size: 14px;
+      background-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.45);
+    }
+
+    #btn-medir.activo {
+      background-color: #ea580c;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.45);
+    }
+
+    /* =====================================================================
+       MODAL PARA INGRESAR NUEVO ID DE MODELO
+       ===================================================================== */
+    #modal-fondo {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #modal-fondo.abierto {
+      display: flex;
+    }
+
+    #modal-caja {
+      width: 100%;
+      max-width: 400px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 20px;
+      color: #f8fafc;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    #modal-caja h2 {
+      font-size: 17px;
+      margin-bottom: 6px;
+    }
+
+    #modal-caja p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+
+    #input-uid {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 16px;
+      margin-bottom: 8px;
+      outline: none;
+    }
+
+    #input-uid:focus {
+      border-color: #38bdf8;
+    }
+
+    #error-uid {
+      display: none;
+      color: #f87171;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .modal-acciones {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    #btn-cancelar-modal {
+      flex: 1;
+      min-height: 46px;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    #btn-cargar-modal {
+      flex: 1.5;
+      min-height: 46px;
+      border-radius: 10px;
+      font-size: 14px;
+      background: #0284c7;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+<div id="contenedor-visor">
+  <div id="contenedor-iframe">
+    <iframe id="api-frame" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+  </div>
+
+  <!-- Capa SVG para marcadores y línea conectora -->
+  <svg id="capa-svg" xmlns="http://www.w3.org/2000/svg">
+    <line id="linea-borde" x1="0" y1="0" x2="0" y2="0" stroke="#000000" stroke-width="6" stroke-linecap="round" visibility="hidden" />
+    <line id="linea-cota" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" visibility="hidden" />
+
+    <!-- Punto 1 (P1) -->
+    <circle id="p1-halo" cx="0" cy="0" r="14" fill="rgba(56, 189, 248, 0.25)" stroke="#38bdf8" stroke-width="1.5" visibility="hidden" />
+    <circle id="p1-circulo" cx="0" cy="0" r="7" fill="#0284c7" stroke="#ffffff" stroke-width="2" visibility="hidden" />
+    <circle id="p1-centro" cx="0" cy="0" r="2.5" fill="#ffffff" visibility="hidden" />
+    <text id="p1-texto" x="0" y="0" fill="#ffffff" font-size="13" font-weight="bold" paint-order="stroke" stroke="#000000" stroke-width="3.5" visibility="hidden">P1</text>
+
+    <!-- Punto 2 (P2) -->
+    <circle id="p2-halo" cx="0" cy="0" r="14" fill="rgba(251, 146, 60, 0.25)" stroke="#fb923c" stroke-width="1.5" visibility="hidden" />
+    <circle id="p2-circulo" cx="0" cy="0" r="7" fill="#ea580c" stroke="#ffffff" stroke-width="2" visibility="hidden" />
+    <circle id="p2-centro" cx="0" cy="0" r="2.5" fill="#ffffff" visibility="hidden" />
+    <text id="p2-texto" x="0" y="0" fill="#ffffff" font-size="13" font-weight="bold" paint-order="stroke" stroke="#000000" stroke-width="3.5" visibility="hidden">P2</text>
+
+    <!-- Etiqueta flotante con la distancia -->
+    <rect id="fondo-etiqueta" x="0" y="0" width="96" height="28" rx="8" ry="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2" visibility="hidden" />
+    <text id="texto-etiqueta" x="0" y="0" fill="#ffffff" font-size="13" font-weight="bold" text-anchor="middle" dominant-baseline="central" visibility="hidden">0.000 m</text>
+  </svg>
+
+  <!-- Indicadores superiores -->
+  <div id="panel-superior">
+    <div id="panel-estado">Cargando visor 3D...</div>
+    <div id="badge-p1"></div>
+    <div id="badge-medicion"></div>
+  </div>
+
+  <!-- Panel lateral derecho en acordeón (Submallas y Materiales + Ojos globales) -->
+  <div id="panel-derecho">
+    <!-- Bloque 1: Submallas -->
+    <div class="bloque-acordeon">
+      <div class="fila-cabecera-acordeon">
+        <button id="btn-submallas" class="btn-lateral">
+          <span class="btn-titulo">Submallas</span>
+          <span id="count-submallas" class="btn-contador">(0) ▾</span>
+        </button>
+        <button id="btn-ojo-todas-submallas" class="btn-ojo-global sin-items" title="Ocultar o mostrar todas las submallas"></button>
+      </div>
+      <div id="lista-submallas" class="lista-acordeon"></div>
+    </div>
+
+    <!-- Bloque 2: Materiales -->
+    <div class="bloque-acordeon">
+      <div class="fila-cabecera-acordeon">
+        <button id="btn-materiales" class="btn-lateral">
+          <span class="btn-titulo">Materiales</span>
+          <span id="count-materiales" class="btn-contador">(0) ▾</span>
+        </button>
+        <button id="btn-ojo-todos-materiales" class="btn-ojo-global sin-items" title="Ocultar o mostrar todos los materiales"></button>
+      </div>
+      <div id="lista-materiales" class="lista-acordeon"></div>
+    </div>
+  </div>
+
+  <!-- Esquina inferior izquierda: Modelo ID -->
+  <button id="btn-modelo">Modelo ID</button>
+
+  <!-- Esquina inferior derecha: Medir + Borrar contextual -->
+  <div id="columna-medir">
+    <button id="btn-borrar">Borrar medición</button>
+    <button id="btn-medir">Medir</button>
+  </div>
+</div>
+
+<!-- Ventana emergente para cambiar el ID del modelo -->
+<div id="modal-fondo">
+  <div id="modal-caja">
+    <h2>Cargar modelo de Sketchfab</h2>
+    <p>Ingresa el ID de 32 caracteres o pega el enlace completo del modelo.</p>
+    <input type="text" id="input-uid" placeholder="Ej. 7w7pAfrCfjovwykkEeRFLGw5SXS" autocomplete="off" spellcheck="false" />
+    <div id="error-uid">Por favor ingresa un ID o enlace válido de Sketchfab.</div>
+    <div class="modal-acciones">
+      <button id="btn-cancelar-modal">Cancelar</button>
+      <button id="btn-cargar-modal">Cargar Modelo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. CONFIGURACIÓN PRINCIPAL
+  const UID_POR_DEFECTO = 'fd086635dd0e4cd6ba386d8d9007f875'; // <-- ID inicial si no hay uno guardado
+  const FACTOR_ESCALA = 1.0;                   // Ej. 0.001 si el modelo está en mm y quieres metros
+  const UNIDAD = 'mm';                          // Unidad: 'mm', 'cm', 'm'
+  const STORAGE_KEY = 'sketchfab_ultimo_uid';
+
+  let uidActual = localStorage.getItem(STORAGE_KEY) || UID_POR_DEFECTO;
+  let api = null;
+
+  // Estado de medición
+  let modoMedicion = false;
+  let puntos = [];
+  let ultimaMedicion = null;
+  let ultimoToqueMs = 0;
+
+  // Estado de análisis del modelo (Submallas y Materiales)
+  let listaSubmallas = [];   // [{ id, nombre, visible }]
+  let listaMateriales = [];  // [{ mat, nombre, colorCss, opacidad, opacidadPrevia, origEnable, origType }]
+  let seccionAbierta = null; // 'submallas' | 'materiales' | null
+
+  // Iconos SVG para ojo abierto y ojo oculto/translúcido
+  const SVG_OJO_ABIERTO = `
+    <svg viewBox="0 0 24 24">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </svg>`;
+  const SVG_OJO_OCULTO = `
+    <svg viewBox="0 0 24 24">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+      <line x1="1" y1="1" x2="23" y2="23"></line>
+    </svg>`;
+
+  const contenedorIframe = document.getElementById('contenedor-iframe');
+  const svg = document.getElementById('capa-svg');
+  const panelEstado = document.getElementById('panel-estado');
+  const badgeP1 = document.getElementById('badge-p1');
+  const badgeMedicion = document.getElementById('badge-medicion');
+
+  // Referencias del acordeón derecho y ojos globales
+  const btnSubmallas = document.getElementById('btn-submallas');
+  const countSubmallas = document.getElementById('count-submallas');
+  const btnOjoTodasSubmallas = document.getElementById('btn-ojo-todas-submallas');
+  const contListaSubmallas = document.getElementById('lista-submallas');
+
+  const btnMateriales = document.getElementById('btn-materiales');
+  const countMateriales = document.getElementById('count-materiales');
+  const btnOjoTodosMateriales = document.getElementById('btn-ojo-todos-materiales');
+  const contListaMateriales = document.getElementById('lista-materiales');
+
+  // Referencias barra inferior y modal
+  const btnMedir = document.getElementById('btn-medir');
+  const btnBorrar = document.getElementById('btn-borrar');
+  const btnModelo = document.getElementById('btn-modelo');
+
+  const modalFondo = document.getElementById('modal-fondo');
+  const inputUid = document.getElementById('input-uid');
+  const errorUid = document.getElementById('error-uid');
+  const btnCancelarModal = document.getElementById('btn-cancelar-modal');
+  const btnCargarModal = document.getElementById('btn-cargar-modal');
+
+  const lineaBorde = document.getElementById('linea-borde');
+  const lineaCota = document.getElementById('linea-cota');
+
+  const p1Els = {
+    halo: document.getElementById('p1-halo'),
+    circulo: document.getElementById('p1-circulo'),
+    centro: document.getElementById('p1-centro'),
+    texto: document.getElementById('p1-texto')
+  };
+
+  const p2Els = {
+    halo: document.getElementById('p2-halo'),
+    circulo: document.getElementById('p2-circulo'),
+    centro: document.getElementById('p2-centro'),
+    texto: document.getElementById('p2-texto')
+  };
+
+  const fondoEtiqueta = document.getElementById('fondo-etiqueta');
+  const textoEtiqueta = document.getElementById('texto-etiqueta');
+
+  // Inicializar iconos de los botones globales
+  btnOjoTodasSubmallas.innerHTML = SVG_OJO_ABIERTO;
+  btnOjoTodosMateriales.innerHTML = SVG_OJO_ABIERTO;
+
+  function ajustarTamanoSVG() {
+    svg.setAttribute('width', window.innerWidth);
+    svg.setAttribute('height', window.innerHeight);
+  }
+  window.addEventListener('resize', () => {
+    ajustarTamanoSVG();
+    if (puntos.length === 1) {
+      puntos[0].enPantalla = false;
+      ocultarGraficosSVG();
+      actualizarUI();
+    } else if (puntos.length === 2) {
+      puntos = [];
+      ocultarGraficosSVG();
+    }
+  });
+  ajustarTamanoSVG();
+
+  function extraerUID(entrada) {
+    const limpio = entrada.trim();
+    const coincidencia = limpio.match(/([a-f0-9]{32})/i);
+    return coincidencia ? coincidencia[1] : limpio;
+  }
+
+  // 2. ANÁLISIS DE CARACTERÍSTICAS DEL MODELO (SUBMALLAS Y MATERIALES)
+  function analizarModelo(apiInstance) {
+    listaSubmallas = [];
+    listaMateriales = [];
+    actualizarContadoresBotones();
+    actualizarEstadoOjoGlobalSubmallas();
+    actualizarEstadoOjoGlobalMateriales();
+
+    // A. Analizar Submallas (Scene Graph)
+    apiInstance.getNodeMap((err, nodes) => {
+      if (err || !nodes) return;
+
+      const todosLosNodos = Object.values(nodes);
+      const mapaPadre = new Map();
+      todosLosNodos.forEach((nodo) => {
+        if (Array.isArray(nodo.children)) {
+          nodo.children.forEach((hijoId) => mapaPadre.set(hijoId, nodo));
+        }
+      });
+
+      const nombresRaiz = new Set([
+        'rootnode', 'sketchfab_scene', 'gltf_scenerootnode', 'osg_scene', 'scene', ''
+      ]);
+      const nombresGenericos = new Set([
+        'geometry', 'mesh', 'default', 'primitive', 'object', 'node', ''
+      ]);
+
+      const nodosGeometria = todosLosNodos.filter(
+        (n) => n.type === 'Geometry' || n.type === 'RigGeometry'
+      );
+
+      const idsRegistrados = new Set();
+      let contadorSinNombre = 1;
+
+      nodosGeometria.forEach((geo) => {
+        const nombreGeoLimpio = (geo.name || '').trim();
+        const padre = mapaPadre.get(geo.instanceID);
+        const nombrePadreLimpio = padre ? (padre.name || '').trim() : '';
+
+        let idObjetivo = geo.instanceID;
+        let nombreFinal = '';
+
+        if (nombreGeoLimpio && !nombresGenericos.has(nombreGeoLimpio.toLowerCase())) {
+          nombreFinal = nombreGeoLimpio;
+        } else if (
+          padre &&
+          (padre.type === 'MatrixTransform' || padre.type === 'Group') &&
+          nombrePadreLimpio &&
+          !nombresRaiz.has(nombrePadreLimpio.toLowerCase())
+        ) {
+          idObjetivo = padre.instanceID;
+          nombreFinal = nombrePadreLimpio;
+        } else {
+          nombreFinal = `Submalla ${contadorSinNombre++}`;
+        }
+
+        if (!idsRegistrados.has(idObjetivo)) {
+          idsRegistrados.add(idObjetivo);
+          listaSubmallas.push({
+            id: idObjetivo,
+            nombre: nombreFinal,
+            visible: true
+          });
+        }
+      });
+
+      actualizarContadoresBotones();
+      actualizarEstadoOjoGlobalSubmallas();
+      renderizarListaSubmallas();
+    });
+
+    // B. Analizar Materiales
+    apiInstance.getMaterialList((err, materials) => {
+      if (err || !materials) return;
+
+      listaMateriales = materials.map((mat, idx) => {
+        const chOpacity = mat.channels && mat.channels.Opacity ? mat.channels.Opacity : {};
+        const opacidadInicial = chOpacity.enable && typeof chOpacity.factor === 'number'
+          ? chOpacity.factor
+          : 1.0;
+
+        return {
+          mat: mat,
+          nombre: (mat.name || '').trim() || `Material ${idx + 1}`,
+          colorCss: extraerColorMaterialCSS(mat),
+          opacidad: opacidadInicial,
+          opacidadPrevia: opacidadInicial > 0 ? opacidadInicial : 1.0,
+          origEnable: Boolean(chOpacity.enable),
+          origType: chOpacity.type || 'alphaBlend'
+        };
+      });
+
+      actualizarContadoresBotones();
+      actualizarEstadoOjoGlobalMateriales();
+      renderizarListaMateriales();
+    });
+  }
+
+  function extraerColorMaterialCSS(mat) {
+    const ch = mat.channels || {};
+    const fuente = ch.AlbedoPBR || ch.DiffuseColor || ch.DiffusePBR;
+    if (fuente && Array.isArray(fuente.color) && fuente.color.length >= 3) {
+      const r = Math.round(Math.pow(Math.min(1, Math.max(0, fuente.color[0])), 1 / 2.2) * 255);
+      const g = Math.round(Math.pow(Math.min(1, Math.max(0, fuente.color[1])), 1 / 2.2) * 255);
+      const b = Math.round(Math.pow(Math.min(1, Math.max(0, fuente.color[2])), 1 / 2.2) * 255);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+    return '#94a3b8';
+  }
+
+  function actualizarContadoresBotones() {
+    const flechaSub = seccionAbierta === 'submallas' ? '▴' : '▾';
+    const flechaMat = seccionAbierta === 'materiales' ? '▴' : '▾';
+    countSubmallas.textContent = `(${listaSubmallas.length}) ${flechaSub}`;
+    countMateriales.textContent = `(${listaMateriales.length}) ${flechaMat}`;
+  }
+
+  // 3. BOTONES DE OJO GLOBALES (ACTIVAR / DESACTIVAR TODOS)
+  function actualizarEstadoOjoGlobalSubmallas() {
+    if (listaSubmallas.length === 0) {
+      btnOjoTodasSubmallas.classList.add('sin-items');
+      btnOjoTodasSubmallas.classList.remove('estado-oculto');
+      btnOjoTodasSubmallas.innerHTML = SVG_OJO_ABIERTO;
+      return;
+    }
+
+    btnOjoTodasSubmallas.classList.remove('sin-items');
+    const hayAlgunaVisible = listaSubmallas.some((s) => s.visible);
+    btnOjoTodasSubmallas.classList.toggle('estado-oculto', !hayAlgunaVisible);
+    btnOjoTodasSubmallas.innerHTML = hayAlgunaVisible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
+    btnOjoTodasSubmallas.title = hayAlgunaVisible
+      ? 'Ocultar todas las submallas'
+      : 'Mostrar todas las submallas';
+  }
+
+  function actualizarEstadoOjoGlobalMateriales() {
+    if (listaMateriales.length === 0) {
+      btnOjoTodosMateriales.classList.add('sin-items');
+      btnOjoTodosMateriales.classList.remove('estado-oculto');
+      btnOjoTodosMateriales.innerHTML = SVG_OJO_ABIERTO;
+      return;
+    }
+
+    btnOjoTodosMateriales.classList.remove('sin-items');
+    const hayAlgunoVisible = listaMateriales.some((m) => m.opacidad > 0);
+    btnOjoTodosMateriales.classList.toggle('estado-oculto', !hayAlgunoVisible);
+    btnOjoTodosMateriales.innerHTML = hayAlgunoVisible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
+    btnOjoTodosMateriales.title = hayAlgunoVisible
+      ? 'Ocultar todos los materiales'
+      : 'Mostrar todos los materiales';
+  }
+
+  btnOjoTodasSubmallas.addEventListener('click', () => {
+    if (!api || listaSubmallas.length === 0) return;
+    const hayAlgunaVisible = listaSubmallas.some((s) => s.visible);
+    const nuevoEstado = !hayAlgunaVisible;
+
+    listaSubmallas.forEach((sub) => {
+      sub.visible = nuevoEstado;
+      if (nuevoEstado) {
+        api.show(sub.id);
+      } else {
+        api.hide(sub.id);
+      }
+    });
+
+    actualizarEstadoOjoGlobalSubmallas();
+    renderizarListaSubmallas();
+  });
+
+  btnOjoTodosMateriales.addEventListener('click', () => {
+    if (!api || listaMateriales.length === 0) return;
+    const hayAlgunoVisible = listaMateriales.some((m) => m.opacidad > 0);
+
+    listaMateriales.forEach((itemMat) => {
+      if (hayAlgunoVisible) {
+        if (itemMat.opacidad > 0) {
+          itemMat.opacidadPrevia = itemMat.opacidad;
+        }
+        itemMat.opacidad = 0;
+        aplicarOpacidadSketchfab(itemMat, 0);
+      } else {
+        const restaurar = itemMat.opacidadPrevia > 0 ? itemMat.opacidadPrevia : 1.0;
+        itemMat.opacidad = restaurar;
+        aplicarOpacidadSketchfab(itemMat, restaurar);
+      }
+    });
+
+    actualizarEstadoOjoGlobalMateriales();
+    renderizarListaMateriales();
+  });
+
+  // 4. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER BAJO CADA BOTÓN)
+  function alternarAcordeon(seccion) {
+    seccionAbierta = seccionAbierta === seccion ? null : seccion;
+
+    const subAbierto = seccionAbierta === 'submallas';
+    const matAbierto = seccionAbierta === 'materiales';
+
+    btnSubmallas.classList.toggle('activo', subAbierto);
+    contListaSubmallas.classList.toggle('abierto', subAbierto);
+
+    btnMateriales.classList.toggle('activo', matAbierto);
+    contListaMateriales.classList.toggle('abierto', matAbierto);
+
+    actualizarContadoresBotones();
+  }
+
+  function cerrarAcordeones() {
+    seccionAbierta = null;
+    btnSubmallas.classList.remove('activo');
+    contListaSubmallas.classList.remove('abierto');
+    btnMateriales.classList.remove('activo');
+    contListaMateriales.classList.remove('abierto');
+    actualizarContadoresBotones();
+  }
+
+  btnSubmallas.addEventListener('click', () => alternarAcordeon('submallas'));
+  btnMateriales.addEventListener('click', () => alternarAcordeon('materiales'));
+
+  function renderizarListaSubmallas() {
+    contListaSubmallas.innerHTML = '';
+
+    if (listaSubmallas.length === 0) {
+      contListaSubmallas.innerHTML = '<div class="mensaje-vacio">Sin submallas separadas</div>';
+      return;
+    }
+
+    listaSubmallas.forEach((sub) => {
+      const fila = document.createElement('div');
+      fila.className = 'item-submalla';
+
+      const spanNombre = document.createElement('span');
+      spanNombre.className = 'nombre-item' + (sub.visible ? '' : ' oculto');
+      spanNombre.textContent = sub.nombre;
+      spanNombre.title = sub.nombre;
+
+      const btnOjo = document.createElement('button');
+      btnOjo.className = 'btn-ojo' + (sub.visible ? '' : ' estado-oculto');
+      btnOjo.title = sub.visible ? 'Ocultar submalla' : 'Mostrar submalla';
+      btnOjo.innerHTML = sub.visible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
+
+      btnOjo.addEventListener('click', () => {
+        if (!api) return;
+        sub.visible = !sub.visible;
+        if (sub.visible) {
+          api.show(sub.id);
+        } else {
+          api.hide(sub.id);
+        }
+        spanNombre.classList.toggle('oculto', !sub.visible);
+        btnOjo.classList.toggle('estado-oculto', !sub.visible);
+        btnOjo.title = sub.visible ? 'Ocultar submalla' : 'Mostrar submalla';
+        btnOjo.innerHTML = sub.visible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
+        actualizarEstadoOjoGlobalSubmallas();
+      });
+
+      fila.appendChild(spanNombre);
+      fila.appendChild(btnOjo);
+      contListaSubmallas.appendChild(fila);
+    });
+  }
+
+  function renderizarListaMateriales() {
+    contListaMateriales.innerHTML = '';
+
+    if (listaMateriales.length === 0) {
+      contListaMateriales.innerHTML = '<div class="mensaje-vacio">Sin materiales editables</div>';
+      return;
+    }
+
+    listaMateriales.forEach((itemMat) => {
+      const tarjeta = document.createElement('div');
+      tarjeta.className = 'item-material';
+
+      // Fila superior: muestra de color + nombre + porcentaje
+      const top = document.createElement('div');
+      top.className = 'mat-top';
+
+      const swatch = document.createElement('span');
+      swatch.className = 'muestra-color';
+      swatch.style.backgroundColor = itemMat.colorCss;
+
+      const nombre = document.createElement('span');
+      nombre.className = 'nombre-item' + (itemMat.opacidad === 0 ? ' oculto' : '');
+      nombre.textContent = itemMat.nombre;
+      nombre.title = itemMat.nombre;
+
+      const pct = document.createElement('span');
+      pct.className = 'valor-opacidad';
+      pct.textContent = `${Math.round(itemMat.opacidad * 100)}%`;
+
+      top.appendChild(swatch);
+      top.appendChild(nombre);
+      top.appendChild(pct);
+
+      // Fila inferior: slider de opacidad + botón ojo
+      const controles = document.createElement('div');
+      controles.className = 'mat-controles';
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.className = 'slider-opacidad';
+      slider.min = '0';
+      slider.max = '1';
+      slider.step = '0.01';
+      slider.value = itemMat.opacidad;
+
+      const btnOjo = document.createElement('button');
+      const estaOculto = itemMat.opacidad === 0;
+      btnOjo.className = 'btn-ojo' + (estaOculto ? ' estado-oculto' : '');
+      btnOjo.title = estaOculto ? 'Mostrar material' : 'Ocultar material';
+      btnOjo.innerHTML = estaOculto ? SVG_OJO_OCULTO : SVG_OJO_ABIERTO;
+
+      const aplicarCambioOpacidad = (nuevoValor) => {
+        const val = Math.min(1, Math.max(0, parseFloat(nuevoValor)));
+        if (val > 0) {
+          itemMat.opacidadPrevia = val;
+        }
+        itemMat.opacidad = val;
+        slider.value = val;
+        pct.textContent = `${Math.round(val * 100)}%`;
+
+        const ocultoAhora = val === 0;
+        nombre.classList.toggle('oculto', ocultoAhora);
+        btnOjo.classList.toggle('estado-oculto', ocultoAhora);
+        btnOjo.title = ocultoAhora ? 'Mostrar material' : 'Ocultar material';
+        btnOjo.innerHTML = ocultoAhora ? SVG_OJO_OCULTO : SVG_OJO_ABIERTO;
+
+        aplicarOpacidadSketchfab(itemMat, val);
+        actualizarEstadoOjoGlobalMateriales();
+      };
+
+      slider.addEventListener('input', (e) => {
+        aplicarCambioOpacidad(e.target.value);
+      });
+
+      btnOjo.addEventListener('click', () => {
+        if (itemMat.opacidad > 0) {
+          aplicarCambioOpacidad(0);
+        } else {
+          aplicarCambioOpacidad(itemMat.opacidadPrevia || 1.0);
+        }
+      });
+
+      controles.appendChild(slider);
+      controles.appendChild(btnOjo);
+
+      tarjeta.appendChild(top);
+      tarjeta.appendChild(controles);
+      contListaMateriales.appendChild(tarjeta);
+    });
+  }
+
+  function aplicarOpacidadSketchfab(itemMat, valor) {
+    if (!api || !itemMat || !itemMat.mat) return;
+    const mat = itemMat.mat;
+    if (!mat.channels) mat.channels = {};
+    if (!mat.channels.Opacity) mat.channels.Opacity = {};
+
+    if (valor < 1.0) {
+      mat.channels.Opacity.enable = true;
+      mat.channels.Opacity.type = 'alphaBlend';
+      mat.channels.Opacity.factor = valor;
+    } else {
+      mat.channels.Opacity.factor = 1.0;
+      mat.channels.Opacity.enable = itemMat.origEnable;
+      mat.channels.Opacity.type = itemMat.origType;
+    }
+
+    api.setMaterial(mat);
+  }
+
+  // 5. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
+  function cargarModelo(nuevoUid) {
+    uidActual = nuevoUid;
+    localStorage.setItem(STORAGE_KEY, nuevoUid);
+
+    api = null;
+    puntos = [];
+    ultimaMedicion = null;
+    modoMedicion = false;
+    listaSubmallas = [];
+    listaMateriales = [];
+    contListaSubmallas.innerHTML = '';
+    contListaMateriales.innerHTML = '';
+    cerrarAcordeones();
+    actualizarEstadoOjoGlobalSubmallas();
+    actualizarEstadoOjoGlobalMateriales();
+
+    btnMedir.classList.remove('activo');
+    btnMedir.textContent = 'Medir';
+    btnBorrar.style.display = 'none';
+    ocultarGraficosSVG();
+    badgeP1.style.display = 'none';
+    badgeMedicion.style.display = 'none';
+    panelEstado.textContent = 'Cargando y analizando modelo 3D...';
+
+    contenedorIframe.innerHTML = '<iframe id="api-frame" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>';
+    const nuevoIframe = document.getElementById('api-frame');
+
+    const client = new Sketchfab('1.12.1', nuevoIframe);
+
+    client.init(nuevoUid, {
+      autostart: 1,
+      double_click: 0,
+      ui_infos: 0,
+      ui_controls: 0,
+      ui_stop: 0,
+      ui_watermark: 0,
+      success: function (apiInstance) {
+        api = apiInstance;
+        api.start();
+
+        api.addEventListener('viewerready', function () {
+          analizarModelo(api);
+          actualizarUI();
+
+          api.addEventListener('click', function (info) {
+            if (!modoMedicion || !info || !info.position3D || !info.position2D) return;
+
+            ultimoToqueMs = Date.now();
+
+            if (puntos.length >= 2) {
+              puntos = [];
+              ocultarGraficosSVG();
+            }
+
+            puntos.push({
+              pos3D: info.position3D,
+              x: info.position2D[0],
+              y: info.position2D[1],
+              enPantalla: true
+            });
+
+            if (puntos.length === 2) {
+              const dist = calcularDistancia3D(puntos[0].pos3D, puntos[1].pos3D);
+              ultimaMedicion = `${dist} ${UNIDAD}`;
+              textoEtiqueta.textContent = ultimaMedicion;
+            }
+
+            renderizarSVG();
+            actualizarUI();
+          });
+
+          api.addEventListener('camerastart', function () {
+            if (Date.now() - ultimoToqueMs < 80) return;
+
+            if (puntos.length === 1) {
+              puntos[0].enPantalla = false;
+              ocultarGraficosSVG();
+              actualizarUI();
+            } else if (puntos.length === 2) {
+              puntos = [];
+              ocultarGraficosSVG();
+              actualizarUI();
+            }
+          });
+        });
+      },
+      error: function () {
+        panelEstado.textContent = 'No se pudo cargar el ID. Verifica el código.';
+      }
+    });
+  }
+
+  // 6. EVENTOS DEL MODAL DE CAMBIO DE MODELO
+  btnModelo.addEventListener('click', () => {
+    inputUid.value = uidActual !== 'TU_MODEL_UID_AQUI' ? uidActual : '';
+    errorUid.style.display = 'none';
+    modalFondo.classList.add('abierto');
+    setTimeout(() => inputUid.focus(), 50);
+  });
+
+  btnCancelarModal.addEventListener('click', () => {
+    modalFondo.classList.remove('abierto');
+  });
+
+  modalFondo.addEventListener('click', (e) => {
+    if (e.target === modalFondo) {
+      modalFondo.classList.remove('abierto');
+    }
+  });
+
+  btnCargarModal.addEventListener('click', () => {
+    const uidLimpio = extraerUID(inputUid.value);
+    if (!uidLimpio || uidLimpio.length < 10) {
+      errorUid.style.display = 'block';
+      return;
+    }
+    modalFondo.classList.remove('abierto');
+    cargarModelo(uidLimpio);
+  });
+
+  inputUid.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      btnCargarModal.click();
+    }
+  });
+
+  // 7. CONTROLES DE MEDICIÓN
+  btnMedir.addEventListener('click', () => {
+    if (!api) return;
+    modoMedicion = !modoMedicion;
+    btnMedir.classList.toggle('activo', modoMedicion);
+    btnMedir.textContent = modoMedicion ? 'Midiendo...' : 'Medir';
+    btnBorrar.style.display = modoMedicion ? 'block' : 'none';
+
+    if (!modoMedicion) {
+      puntos = [];
+      ocultarGraficosSVG();
+    }
+    actualizarUI();
+  });
+
+  btnBorrar.addEventListener('click', () => {
+    puntos = [];
+    ultimaMedicion = null;
+    ocultarGraficosSVG();
+    actualizarUI();
+  });
+
+  function actualizarUI() {
+    if (modoMedicion && puntos.length === 1) {
+      badgeP1.style.display = 'block';
+      badgeP1.textContent = puntos[0].enPantalla
+        ? '📍 Punto P1 fijado — Elige P2'
+        : '📍 Punto P1 guardado en 3D — Elige el punto P2';
+    } else {
+      badgeP1.style.display = 'none';
+    }
+
+    if (ultimaMedicion) {
+      badgeMedicion.style.display = 'block';
+      badgeMedicion.textContent = `Última medición: ${ultimaMedicion}`;
+    } else {
+      badgeMedicion.style.display = 'none';
+    }
+
+    if (!modoMedicion) {
+      panelEstado.textContent = 'Navegación libre (Rota o haz zoom)';
+      return;
+    }
+
+    if (puntos.length === 0) {
+      panelEstado.textContent = 'Toca el punto inicial (P1)';
+    } else if (puntos.length === 1) {
+      panelEstado.textContent = puntos[0].enPantalla
+        ? 'P1 fijado — Toca el punto final (P2)'
+        : 'Vista movida (P1 sigue activo) — Toca P2';
+    } else if (puntos.length === 2) {
+      panelEstado.textContent = 'Medición completada — Toca para medir otro punto';
+    }
+  }
+
+  function calcularDistancia3D(p1, p2) {
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    const dz = p2[2] - p1[2];
+    return (Math.sqrt(dx * dx + dy * dy + dz * dz) * FACTOR_ESCALA).toFixed(3);
+  }
+
+  // 8. DIBUJADO EN PANTALLA
+  function posicionarPunto(els, x, y) {
+    els.halo.setAttribute('cx', x);
+    els.halo.setAttribute('cy', y);
+    els.circulo.setAttribute('cx', x);
+    els.circulo.setAttribute('cy', y);
+    els.centro.setAttribute('cx', x);
+    els.centro.setAttribute('cy', y);
+    els.texto.setAttribute('x', x + 13);
+    els.texto.setAttribute('y', y - 10);
+
+    Object.values(els).forEach(el => el.setAttribute('visibility', 'visible'));
+  }
+
+  function mostrarEtiquetaFlotante(cx, cy) {
+    const anchoCaja = Math.max(86, ultimaMedicion.length * 8.5 + 22);
+    const altoCaja = 28;
+    const xSeguro = Math.min(
+      Math.max(cx, anchoCaja / 2 + 10),
+      window.innerWidth - anchoCaja / 2 - 10
+    );
+    const ySeguro = Math.max(cy, altoCaja / 2 + 10);
+
+    fondoEtiqueta.setAttribute('x', xSeguro - anchoCaja / 2);
+    fondoEtiqueta.setAttribute('y', ySeguro - altoCaja / 2);
+    fondoEtiqueta.setAttribute('width', anchoCaja);
+    fondoEtiqueta.setAttribute('visibility', 'visible');
+
+    textoEtiqueta.setAttribute('x', xSeguro);
+    textoEtiqueta.setAttribute('y', ySeguro);
+    textoEtiqueta.setAttribute('visibility', 'visible');
+  }
+
+  function renderizarSVG() {
+    if (puntos.length === 1) {
+      if (puntos[0].enPantalla) {
+        posicionarPunto(p1Els, puntos[0].x, puntos[0].y);
+      }
+      return;
+    }
+
+    if (puntos.length === 2) {
+      const p1 = puntos[0];
+      const p2 = puntos[1];
+
+      posicionarPunto(p2Els, p2.x, p2.y);
+
+      if (p1.enPantalla) {
+        posicionarPunto(p1Els, p1.x, p1.y);
+
+        [lineaBorde, lineaCota].forEach(linea => {
+          linea.setAttribute('x1', p1.x);
+          linea.setAttribute('y1', p1.y);
+          linea.setAttribute('x2', p2.x);
+          linea.setAttribute('y2', p2.y);
+          linea.setAttribute('visibility', 'visible');
+        });
+
+        const mx = (p1.x + p2.x) / 2;
+        const my = ((p1.y + p2.y) / 2) - 22;
+        mostrarEtiquetaFlotante(mx, my);
+      } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+        lineaBorde.setAttribute('visibility', 'hidden');
+        lineaCota.setAttribute('visibility', 'hidden');
+        mostrarEtiquetaFlotante(p2.x, p2.y - 26);
+      }
+    }
+  }
+
+  function ocultarGraficosSVG() {
+    Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+    Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+    [lineaBorde, lineaCota, fondoEtiqueta, textoEtiqueta].forEach(el => {
+      el.setAttribute('visibility', 'hidden');
+    });
+  }
+
+  if (uidActual && uidActual !== 'TU_MODEL_UID_AQUI') {
+    cargarModelo(uidActual);
+  } else {
+    panelEstado.textContent = 'Pulsa "Modelo ID" para cargar un modelo';
+  }
+</script>
+</body>
+</html>
