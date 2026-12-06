@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Mantiene fija la distribución de escritorio en dispositivos móviles -->
   <meta name="viewport" content="width=1024, user-scalable=no" />
-  <title>Visor 3D Interactivo - Materiales y Medición</title>
+  <title>Visor 3D Interactivo - Materiales y Medición 3D</title>
   <script>
     // Detecta dispositivos móviles antes del renderizado para duplicar tamaños de texto sin parpadeos
     (function () {
@@ -130,7 +130,7 @@
     }
 
     /* =====================================================================
-       ESQUINA SUPERIOR DERECHA: 
+       ESQUINA SUPERIOR DERECHA: MATERIALES 
        ===================================================================== */
     #panel-derecho {
       position: absolute;
@@ -161,7 +161,7 @@
       pointer-events: auto;
     }
 
-    /* Botón desplegable con el contador (n°) al lado del texto */
+    /* Botón desplegable con el contador (n°)  */
     .btn-lateral {
       flex: 1;
       height: 46px;
@@ -376,7 +376,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR IZQUIERDA: 
+       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID
        ===================================================================== */
     #btn-modelo {
       position: absolute;
@@ -396,7 +396,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR DERECHA:
+       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN
        ===================================================================== */
     #columna-medir {
       position: absolute;
@@ -538,7 +538,7 @@
     }
 
     /* =====================================================================
-       EN DISPOSITIVOS MÓVILES
+        DISPOSITIVOS MÓVILES
        ===================================================================== */
     html.es-movil #panel-superior {
       left: 348px;
@@ -700,7 +700,7 @@
     <iframe id="api-frame" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
   </div>
 
-  <!-- Capa SVG para marcadores y línea conectora -->
+  <!-- Capa SVG para marcadores y barra conectora proyectada en 3D -->
   <svg id="capa-svg" xmlns="http://www.w3.org/2000/svg">
     <line id="linea-borde" x1="0" y1="0" x2="0" y2="0" stroke="#000000" stroke-width="6" stroke-linecap="round" visibility="hidden" />
     <line id="linea-cota" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" visibility="hidden" />
@@ -729,7 +729,7 @@
     <div id="badge-medicion"></div>
   </div>
 
-  <!-- Esquina superior derecha en acordeón (Materiales + Ojo global) -->
+  <!-- Esquina superior derecha en acordeón  -->
   <div id="panel-derecho">
     <div class="bloque-acordeon">
       <div class="fila-cabecera-acordeon">
@@ -779,14 +779,18 @@
   let uidActual = localStorage.getItem(STORAGE_KEY) || UID_POR_DEFECTO;
   let api = null;
 
-  // Estado de medición
+  // Estado de medición 3D persistente y cámara
   let modoMedicion = false;
-  let puntos = [];
+  let puntos = []; // [{ pos3D: [x,y,z], x, y, visibleCamara }]
   let ultimaMedicion = null;
-  let ultimoToqueMs = 0;
+
+  let camaraActual = null;          // { position: [x,y,z], target: [x,y,z] }
+  let fovGrados = 45;               // Campo de visión vertical en grados
+  let focalLengthCalibrado = null;  // Focal calibrada en píxeles desde position2D
+  let consultandoCamara = false;
 
   // Estado de análisis del modelo (Materiales)
-  let listaMateriales = [];  // [{ mat, nombre, colorCss, opacidad, opacidadPrevia, origEnable, origType }]
+  let listaMateriales = [];
   let materialesAbierto = false;
 
   // Iconos SVG para ojo abierto y ojo oculto/translúcido
@@ -851,18 +855,12 @@
   function ajustarTamanoSVG() {
     svg.setAttribute('width', window.innerWidth);
     svg.setAttribute('height', window.innerHeight);
-  }
-  window.addEventListener('resize', () => {
-    ajustarTamanoSVG();
-    if (puntos.length === 1) {
-      puntos[0].enPantalla = false;
-      ocultarGraficosSVG();
-      actualizarUI();
-    } else if (puntos.length === 2) {
-      puntos = [];
-      ocultarGraficosSVG();
+    focalLengthCalibrado = null;
+    if (puntos.length > 0 && camaraActual) {
+      reproyectarTodosLosPuntos();
     }
-  });
+  }
+  window.addEventListener('resize', ajustarTamanoSVG);
   ajustarTamanoSVG();
 
   function extraerUID(entrada) {
@@ -871,7 +869,140 @@
     return coincidencia ? coincidencia[1] : limpio;
   }
 
-  // 2. ANÁLISIS DE MATERIALES DEL MODELO
+  // 2. MATEMÁTICA DE PROYECCIÓN 3D A PANTALLA 2D EN TIEMPO REAL
+  function transformarAEspacioCamara(pos3D, eye, target) {
+    let fx = target[0] - eye[0];
+    let fy = target[1] - eye[1];
+    let fz = target[2] - eye[2];
+    const fLen = Math.hypot(fx, fy, fz);
+    if (fLen < 1e-8) return null;
+    fx /= fLen;
+    fy /= fLen;
+    fz /= fLen;
+
+    // Sketchfab usa coordenadas Z-up
+    let ux = 0, uy = 0, uz = 1;
+    let rx = fy * uz - fz * uy;
+    let ry = fz * ux - fx * uz;
+    let rz = fx * uy - fy * ux;
+    let rLen = Math.hypot(rx, ry, rz);
+
+    // Respaldo si la cámara mira completamente vertical hacia arriba o abajo
+    if (rLen < 1e-6) {
+      ux = 0; uy = 1; uz = 0;
+      rx = fy * uz - fz * uy;
+      ry = fz * ux - fx * uz;
+      rz = fx * uy - fy * ux;
+      rLen = Math.hypot(rx, ry, rz);
+    }
+    rx /= rLen;
+    ry /= rLen;
+    rz /= rLen;
+
+    // Vector up ortogonal de la cámara: cross(right, forward)
+    const cx = ry * fz - rz * fy;
+    const cy = rz * fx - rx * fz;
+    const cz = rx * fy - ry * fx;
+
+    const dx = pos3D[0] - eye[0];
+    const dy = pos3D[1] - eye[1];
+    const dz = pos3D[2] - eye[2];
+
+    return {
+      x: dx * rx + dy * ry + dz * rz,
+      y: dx * cx + dy * cy + dz * cz,
+      z: dx * fx + dy * fy + dz * fz
+    };
+  }
+
+  function obtenerFocalLength() {
+    if (focalLengthCalibrado && focalLengthCalibrado > 0) {
+      return focalLengthCalibrado;
+    }
+    const H = window.innerHeight || 768;
+    return (H / 2) / Math.tan((fovGrados * Math.PI / 180) / 2);
+  }
+
+  function calibrarFocalConClic(pos3D, clickX, clickY, cam) {
+    if (!cam) return;
+    const sp = transformarAEspacioCamara(pos3D, cam.position, cam.target);
+    if (!sp || sp.z <= 1e-5) return;
+
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const fTeorico = (H / 2) / Math.tan((fovGrados * Math.PI / 180) / 2);
+    const nx = sp.x / sp.z;
+    const ny = sp.y / sp.z;
+
+    let fCalculado = null;
+    if (Math.abs(nx) > 0.08) {
+      fCalculado = (clickX - W / 2) / nx;
+    } else if (Math.abs(ny) > 0.08) {
+      fCalculado = (H / 2 - clickY) / ny;
+    }
+
+    if (fCalculado && fCalculado > 50 && Math.abs(fCalculado - fTeorico) / fTeorico < 0.35) {
+      focalLengthCalibrado = fCalculado;
+    }
+  }
+
+  function proyectarPunto3D(pos3D) {
+    if (!camaraActual) return null;
+    const sp = transformarAEspacioCamara(pos3D, camaraActual.position, camaraActual.target);
+    if (!sp) return null;
+
+    if (sp.z <= 1e-5) {
+      return { x: 0, y: 0, visibleCamara: false };
+    }
+
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const f = obtenerFocalLength();
+
+    return {
+      x: (W / 2) + (sp.x / sp.z) * f,
+      y: (H / 2) - (sp.y / sp.z) * f,
+      visibleCamara: true
+    };
+  }
+
+  function reproyectarTodosLosPuntos() {
+    if (!camaraActual || puntos.length === 0) return;
+    for (let i = 0; i < puntos.length; i++) {
+      const proj = proyectarPunto3D(puntos[i].pos3D);
+      if (proj) {
+        puntos[i].x = proj.x;
+        puntos[i].y = proj.y;
+        puntos[i].visibleCamara = proj.visibleCamara;
+      }
+    }
+    renderizarSVG();
+  }
+
+  function iniciarBucleCamara() {
+    function cicloFotograma() {
+      if (api && !consultandoCamara) {
+        consultandoCamara = true;
+        api.getCameraLookAt(function (err, cam) {
+          consultandoCamara = false;
+          if (!err && cam && Array.isArray(cam.position) && Array.isArray(cam.target)) {
+            camaraActual = {
+              position: [Number(cam.position[0]), Number(cam.position[1]), Number(cam.position[2])],
+              target: [Number(cam.target[0]), Number(cam.target[1]), Number(cam.target[2])]
+            };
+            if (puntos.length > 0) {
+              reproyectarTodosLosPuntos();
+            }
+          }
+        });
+      }
+      requestAnimationFrame(cicloFotograma);
+    }
+    requestAnimationFrame(cicloFotograma);
+  }
+  iniciarBucleCamara();
+
+  // 3. ANÁLISIS DE MATERIALES DEL MODELO
   function analizarModelo(apiInstance) {
     listaMateriales = [];
     actualizarContadorMateriales();
@@ -920,7 +1051,7 @@
     countMateriales.textContent = `(${listaMateriales.length}) ${flechaMat}`;
   }
 
-  // 3. BOTÓN DE OJO GLOBAL DE MATERIALES (ACTIVAR / DESACTIVAR TODOS)
+  // 4. (ACTIVAR / DESACTIVAR TODOS)
   function actualizarEstadoOjoGlobalMateriales() {
     if (listaMateriales.length === 0) {
       btnOjoTodosMateriales.classList.add('sin-items');
@@ -960,7 +1091,7 @@
     renderizarListaMateriales();
   });
 
-  // 4. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER MATERIALES)
+  // 5. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER MATERIALES)
   function alternarMateriales() {
     materialesAbierto = !materialesAbierto;
     btnMateriales.classList.toggle('activo', materialesAbierto);
@@ -989,7 +1120,7 @@
       const tarjeta = document.createElement('div');
       tarjeta.className = 'item-material';
 
-      // Fila superior: muestra de color + nombre + porcentaje
+      // Fila superior: 
       const top = document.createElement('div');
       top.className = 'mat-top';
 
@@ -1010,7 +1141,7 @@
       top.appendChild(nombre);
       top.appendChild(pct);
 
-      // Fila inferior: slider de opacidad + botón ojo
+      // Fila inferior: slider de opacidad
       const controles = document.createElement('div');
       controles.className = 'mat-controles';
 
@@ -1087,12 +1218,16 @@
     api.setMaterial(mat);
   }
 
-  // 5. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
+  // 6. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
   function cargarModelo(nuevoUid) {
     uidActual = nuevoUid;
     localStorage.setItem(STORAGE_KEY, nuevoUid);
 
     api = null;
+    camaraActual = null;
+    fovGrados = 45;
+    focalLengthCalibrado = null;
+    consultandoCamara = false;
     puntos = [];
     ultimaMedicion = null;
     modoMedicion = false;
@@ -1126,13 +1261,39 @@
         api.start();
 
         api.addEventListener('viewerready', function () {
+          // Obtener FOV real del modelo
+          if (typeof api.getFov === 'function') {
+            api.getFov(function (err, fov) {
+              if (!err && typeof fov === 'number' && fov > 0) {
+                fovGrados = fov;
+                focalLengthCalibrado = null;
+              }
+            });
+          }
+
+          // Obtener estado inicial de cámara
+          api.getCameraLookAt(function (err, cam) {
+            if (!err && cam && Array.isArray(cam.position) && Array.isArray(cam.target)) {
+              camaraActual = {
+                position: [Number(cam.position[0]), Number(cam.position[1]), Number(cam.position[2])],
+                target: [Number(cam.target[0]), Number(cam.target[1]), Number(cam.target[2])]
+              };
+            }
+          });
+
           analizarModelo(api);
           actualizarUI();
 
           api.addEventListener('click', function (info) {
             if (!modoMedicion || !info || !info.position3D || !info.position2D) return;
 
-            ultimoToqueMs = Date.now();
+            const pos3D = [
+              Number(info.position3D[0]),
+              Number(info.position3D[1]),
+              Number(info.position3D[2])
+            ];
+            const clickX = Number(info.position2D[0]);
+            const clickY = Number(info.position2D[1]);
 
             if (puntos.length >= 2) {
               puntos = [];
@@ -1140,10 +1301,10 @@
             }
 
             puntos.push({
-              pos3D: info.position3D,
-              x: info.position2D[0],
-              y: info.position2D[1],
-              enPantalla: true
+              pos3D: pos3D,
+              x: clickX,
+              y: clickY,
+              visibleCamara: true
             });
 
             if (puntos.length === 2) {
@@ -1152,22 +1313,20 @@
               textoEtiqueta.textContent = ultimaMedicion;
             }
 
+            // Calibrar focal exacta y actualizar cámara en el instante del toque
+            api.getCameraLookAt(function (err, cam) {
+              if (!err && cam && Array.isArray(cam.position) && Array.isArray(cam.target)) {
+                camaraActual = {
+                  position: [Number(cam.position[0]), Number(cam.position[1]), Number(cam.position[2])],
+                  target: [Number(cam.target[0]), Number(cam.target[1]), Number(cam.target[2])]
+                };
+                calibrarFocalConClic(pos3D, clickX, clickY, camaraActual);
+                reproyectarTodosLosPuntos();
+              }
+            });
+
             renderizarSVG();
             actualizarUI();
-          });
-
-          api.addEventListener('camerastart', function () {
-            if (Date.now() - ultimoToqueMs < 80) return;
-
-            if (puntos.length === 1) {
-              puntos[0].enPantalla = false;
-              ocultarGraficosSVG();
-              actualizarUI();
-            } else if (puntos.length === 2) {
-              puntos = [];
-              ocultarGraficosSVG();
-              actualizarUI();
-            }
           });
         });
       },
@@ -1177,7 +1336,7 @@
     });
   }
 
-  // 6. EVENTOS DEL MODAL DE CAMBIO DE MODELO
+  // 7. EVENTOS DEL MODAL DE CAMBIO DE MODELO
   btnModelo.addEventListener('click', () => {
     inputUid.value = uidActual !== 'TU_MODEL_UID_AQUI' ? uidActual : '';
     errorUid.style.display = 'none';
@@ -1211,15 +1370,14 @@
     }
   });
 
-  // 7. CONTROLES DE MEDICIÓN
+  // 8. CONTROLES DE MEDICIÓN
   btnMedir.addEventListener('click', () => {
     if (!api) return;
     modoMedicion = !modoMedicion;
     btnMedir.classList.toggle('activo', modoMedicion);
     btnMedir.textContent = modoMedicion ? 'Midiendo...' : 'Medir';
-    btnBorrar.style.display = modoMedicion ? 'block' : 'none';
 
-    if (!modoMedicion) {
+    if (!modoMedicion && puntos.length < 2) {
       puntos = [];
       ocultarGraficosSVG();
     }
@@ -1234,11 +1392,11 @@
   });
 
   function actualizarUI() {
+    btnBorrar.style.display = (modoMedicion || puntos.length > 0) ? 'block' : 'none';
+
     if (modoMedicion && puntos.length === 1) {
       badgeP1.style.display = 'block';
-      badgeP1.textContent = puntos[0].enPantalla
-        ? '📍 Punto P1 fijado — Toca P2 o rota el modelo'
-        : '📍 Punto P1 guardado en 3D — Toca el punto P2';
+      badgeP1.textContent = '📍 Punto P1 fijado en 3D — Rota libremente y toca P2';
     } else {
       badgeP1.style.display = 'none';
     }
@@ -1258,11 +1416,9 @@
     if (puntos.length === 0) {
       panelEstado.textContent = 'Toca el punto inicial (P1)';
     } else if (puntos.length === 1) {
-      panelEstado.textContent = puntos[0].enPantalla
-        ? 'P1 fijado — Toca el punto final (P2)'
-        : 'Vista movida (P1 sigue activo) — Toca P2';
+      panelEstado.textContent = 'P1 fijado — Toca el punto final (P2)';
     } else if (puntos.length === 2) {
-      panelEstado.textContent = 'Medición completada — Toca para medir otro punto';
+      panelEstado.textContent = 'Medición fijada en 3D — Toca para medir otro punto';
     }
   }
 
@@ -1273,7 +1429,7 @@
     return (Math.sqrt(dx * dx + dy * dy + dz * dz) * FACTOR_ESCALA).toFixed(3);
   }
 
-  // 8. DIBUJADO EN PANTALLA
+  // 9. DIBUJADO EN PANTALLA
   function posicionarPunto(els, x, y) {
     els.halo.setAttribute('cx', x);
     els.halo.setAttribute('cy', y);
@@ -1288,14 +1444,18 @@
   }
 
   function mostrarEtiquetaFlotante(cx, cy) {
+    if (!ultimaMedicion) return;
     const escala = ES_MOVIL ? 2 : 1;
     const anchoCaja = Math.max(86 * escala, ultimaMedicion.length * 8.5 * escala + 22 * escala);
     const altoCaja = 28 * escala;
     const xSeguro = Math.min(
-      Math.max(cx, anchoCaja / 2 + 10),
-      window.innerWidth - anchoCaja / 2 - 10
+      Math.max(cx, anchoCaja / 2 + 12),
+      window.innerWidth - anchoCaja / 2 - 12
     );
-    const ySeguro = Math.max(cy, altoCaja / 2 + 10);
+    const ySeguro = Math.min(
+      Math.max(cy, altoCaja / 2 + 12),
+      window.innerHeight - altoCaja / 2 - 12
+    );
 
     fondoEtiqueta.setAttribute('x', xSeguro - anchoCaja / 2);
     fondoEtiqueta.setAttribute('y', ySeguro - altoCaja / 2);
@@ -1309,22 +1469,42 @@
   }
 
   function renderizarSVG() {
+    if (puntos.length === 0) {
+      ocultarGraficosSVG();
+      return;
+    }
+
     if (puntos.length === 1) {
-      if (puntos[0].enPantalla) {
+      Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      [lineaBorde, lineaCota, fondoEtiqueta, textoEtiqueta].forEach(el => {
+        el.setAttribute('visibility', 'hidden');
+      });
+
+      if (puntos[0].visibleCamara) {
         posicionarPunto(p1Els, puntos[0].x, puntos[0].y);
+      } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
       }
       return;
     }
 
-    if (puntos.length === 2) {
+    if (puntos.length >= 2) {
       const p1 = puntos[0];
       const p2 = puntos[1];
 
-      posicionarPunto(p2Els, p2.x, p2.y);
-
-      if (p1.enPantalla) {
+      if (p1.visibleCamara) {
         posicionarPunto(p1Els, p1.x, p1.y);
+      } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      }
 
+      if (p2.visibleCamara) {
+        posicionarPunto(p2Els, p2.x, p2.y);
+      } else {
+        Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      }
+
+      if (p1.visibleCamara && p2.visibleCamara) {
         [lineaBorde, lineaCota].forEach(linea => {
           linea.setAttribute('x1', p1.x);
           linea.setAttribute('y1', p1.y);
@@ -1337,10 +1517,17 @@
         const my = ((p1.y + p2.y) / 2) - (ES_MOVIL ? 34 : 22);
         mostrarEtiquetaFlotante(mx, my);
       } else {
-        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
         lineaBorde.setAttribute('visibility', 'hidden');
         lineaCota.setAttribute('visibility', 'hidden');
-        mostrarEtiquetaFlotante(p2.x, p2.y - (ES_MOVIL ? 38 : 26));
+
+        if (p2.visibleCamara) {
+          mostrarEtiquetaFlotante(p2.x, p2.y - (ES_MOVIL ? 38 : 26));
+        } else if (p1.visibleCamara) {
+          mostrarEtiquetaFlotante(p1.x, p1.y - (ES_MOVIL ? 38 : 26));
+        } else {
+          fondoEtiqueta.setAttribute('visibility', 'hidden');
+          textoEtiqueta.setAttribute('visibility', 'hidden');
+        }
       }
     }
   }
