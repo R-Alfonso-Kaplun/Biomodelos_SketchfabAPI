@@ -130,7 +130,7 @@
     }
 
     /* =====================================================================
-       ESQUINA SUPERIOR DERECHA: MATERIALES + OJO GLOBAL
+       ESQUINA SUPERIOR DERECHA: 
        ===================================================================== */
     #panel-derecho {
       position: absolute;
@@ -376,7 +376,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID
+       ESQUINA INFERIOR IZQUIERDA: 
        ===================================================================== */
     #btn-modelo {
       position: absolute;
@@ -396,7 +396,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN
+       ESQUINA INFERIOR DERECHA:
        ===================================================================== */
     #columna-medir {
       position: absolute;
@@ -538,7 +538,7 @@
     }
 
     /* =====================================================================
-       DUPLICACIÓN DE TAMAÑO DE TEXTO (2X) EN DISPOSITIVOS MÓVILES
+       EN DISPOSITIVOS MÓVILES
        ===================================================================== */
     html.es-movil #panel-superior {
       left: 348px;
@@ -769,9 +769,9 @@
 
 <script>
   // 1. CONFIGURACIÓN PRINCIPAL
-  const UID_POR_DEFECTO = 'TU_MODEL_UID_AQUI'; // <-- ID inicial si no hay uno guardado
+  const UID_POR_DEFECTO = 'fd086635dd0e4cd6ba386d8d9007f875'; // <-- ID inicial si no hay uno guardado
   const FACTOR_ESCALA = 1.0;                   // Ej. 0.001 si el modelo está en mm y quieres metros
-  const UNIDAD = 'm';                          // Unidad: 'mm', 'cm', 'm'
+  const UNIDAD = 'mm';                          // Unidad: 'mm', 'cm', 'm'
   const STORAGE_KEY = 'sketchfab_ultimo_uid';
 
   const ES_MOVIL = document.documentElement.classList.contains('es-movil');
