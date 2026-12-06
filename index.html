@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=1024, user-scalable=no" />
   <title>Visor 3D Interactivo - Materiales y Medición 3D</title>
   <script>
-    // Detecta dispositivos móviles antes del renderizado para duplicar tamaños de texto sin parpadeos
+    // Detecta dispositivos móviles antes del renderizados
     (function () {
       const uaMovil = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
       const tactilMovil = navigator.maxTouchPoints > 1 && Math.min(window.screen.width, window.screen.height) < 1024;
@@ -161,7 +161,7 @@
       pointer-events: auto;
     }
 
-    /* Botón desplegable con el contador (n°)  */
+    /* Botón desplegable */
     .btn-lateral {
       flex: 1;
       height: 46px;
@@ -538,7 +538,7 @@
     }
 
     /* =====================================================================
-        DISPOSITIVOS MÓVILES
+       DISPOSITIVOS MÓVILES
        ===================================================================== */
     html.es-movil #panel-superior {
       left: 348px;
@@ -729,7 +729,7 @@
     <div id="badge-medicion"></div>
   </div>
 
-  <!-- Esquina superior derecha en acordeón  -->
+  <!-- Esquina superior derecha en acordeón (Materiales + Ojo global) -->
   <div id="panel-derecho">
     <div class="bloque-acordeon">
       <div class="fila-cabecera-acordeon">
@@ -768,9 +768,14 @@
 </div>
 
 <script>
-  // 1. CONFIGURACIÓN PRINCIPAL
-  const UID_POR_DEFECTO = 'fd086635dd0e4cd6ba386d8d9007f875'; // <-- ID inicial si no hay uno guardado
-  const FACTOR_ESCALA = 1.0;                   // Ej. 0.001 si el modelo está en mm y quieres metros
+ /* =================================================================
+=====================================================================
+		    	CONFIGURACIÓN PRINCIPAL
+===================================================================== 
+===================================================================== */
+   
+  const UID_POR_DEFECTO = '816caf6344954533a0e6d52fb968190b'; // <-- ID inicial 
+  const FACTOR_ESCALA = 1.0;                   
   const UNIDAD = 'mm';                          // Unidad: 'mm', 'cm', 'm'
   const STORAGE_KEY = 'sketchfab_ultimo_uid';
 
@@ -789,9 +794,12 @@
   let focalLengthCalibrado = null;  // Focal calibrada en píxeles desde position2D
   let consultandoCamara = false;
 
-  // Estado de análisis del modelo (Materiales)
+  // Estado de análisis del modelo (Materiales y vinculación con nodos de malla)
   let listaMateriales = [];
   let materialesAbierto = false;
+  let nodosGeometriaCrudos = [];
+  let materialesListos = false;
+  let grafoListo = false;
 
   // Iconos SVG para ojo abierto y ojo oculto/translúcido
   const SVG_OJO_ABIERTO = `
@@ -887,7 +895,6 @@
     let rz = fx * uy - fy * ux;
     let rLen = Math.hypot(rx, ry, rz);
 
-    // Respaldo si la cámara mira completamente vertical hacia arriba o abajo
     if (rLen < 1e-6) {
       ux = 0; uy = 1; uz = 0;
       rx = fy * uz - fz * uy;
@@ -899,7 +906,6 @@
     ry /= rLen;
     rz /= rLen;
 
-    // Vector up ortogonal de la cámara: cross(right, forward)
     const cx = ry * fz - rz * fy;
     const cy = rz * fx - rx * fz;
     const cz = rx * fy - ry * fx;
@@ -1002,36 +1008,174 @@
   }
   iniciarBucleCamara();
 
-  // 3. ANÁLISIS DE MATERIALES DEL MODELO
+  // 3. ANÁLISIS DE MATERIALES Y VINCULACIÓN CON GEOMETRÍAS (PARA OCULTAR DEL RAYCAST AL 0%)
+  function recolectarNodosGeometria(nodo, salida = []) {
+    if (!nodo || typeof nodo !== 'object') return salida;
+    const tipo = String(nodo.type || '').toLowerCase();
+    if ((tipo === 'geometry' || tipo === 'riggeometry') && nodo.instanceID !== undefined) {
+      salida.push(nodo);
+    }
+    if (Array.isArray(nodo.children)) {
+      for (const hijo of nodo.children) {
+        recolectarNodosGeometria(hijo, salida);
+      }
+    }
+    return salida;
+  }
+
+  function obtenerRefsMaterialDeNodo(nodo) {
+    const refs = new Set();
+    if (nodo.materialID !== undefined && nodo.materialID !== null) {
+      refs.add(String(nodo.materialID));
+    }
+    if (nodo.material !== undefined && nodo.material !== null) {
+      if (typeof nodo.material === 'object' && nodo.material.id !== undefined) {
+        refs.add(String(nodo.material.id));
+      } else {
+        refs.add(String(nodo.material));
+      }
+    }
+    if (Array.isArray(nodo.materials)) {
+      for (const m of nodo.materials) {
+        if (m && typeof m === 'object' && m.id !== undefined) {
+          refs.add(String(m.id));
+        } else if (m !== undefined && m !== null) {
+          refs.add(String(m));
+        }
+      }
+    }
+    if (refs.size === 0 && nodo.stateSetID !== undefined && nodo.stateSetID !== null) {
+      refs.add(`stateSet:${nodo.stateSetID}`);
+    }
+    return Array.from(refs);
+  }
+
+  function vincularNodosYMateriales() {
+    if (!materialesListos || !grafoListo) return;
+
+    const mapaMatPorRef = new Map();
+    listaMateriales.forEach((itemMat) => {
+      itemMat.nodosGeom = [];
+      if (itemMat.mat.id !== undefined && itemMat.mat.id !== null) {
+        mapaMatPorRef.set(String(itemMat.mat.id), itemMat);
+      }
+      if (itemMat.mat.stateSetID !== undefined && itemMat.mat.stateSetID !== null) {
+        mapaMatPorRef.set(`stateSet:${itemMat.mat.stateSetID}`, itemMat);
+      }
+    });
+
+    nodosGeometriaCrudos.forEach((nodo) => {
+      const refs = obtenerRefsMaterialDeNodo(nodo);
+      const materialesAsociados = [];
+
+      refs.forEach((ref) => {
+        const itemMat = mapaMatPorRef.get(ref);
+        if (itemMat && !materialesAsociados.includes(itemMat)) {
+          materialesAsociados.push(itemMat);
+        }
+      });
+
+      if (materialesAsociados.length > 0) {
+        const nodoTrack = {
+          instanceID: nodo.instanceID,
+          materiales: materialesAsociados,
+          oculto: false
+        };
+        materialesAsociados.forEach((itemMat) => {
+          itemMat.nodosGeom.push(nodoTrack);
+        });
+      }
+    });
+
+    // Sincroniza el estado inicial (por si algún material ya viene en 0%)
+    listaMateriales.forEach((itemMat) => {
+      sincronizarVisibilidadNodosDeMaterial(itemMat);
+    });
+  }
+
+  function sincronizarVisibilidadNodosDeMaterial(itemMat) {
+    if (!api || !itemMat || !Array.isArray(itemMat.nodosGeom)) return;
+
+    for (const nodoTrack of itemMat.nodosGeom) {
+      // Un nodo de malla se oculta del motor (y de las mediciones) cuando todos sus materiales están en 0%
+      const debeOcultarse = nodoTrack.materiales.every((m) => m.opacidad === 0);
+      if (debeOcultarse !== nodoTrack.oculto) {
+        nodoTrack.oculto = debeOcultarse;
+        if (debeOcultarse) {
+          api.hide(nodoTrack.instanceID);
+        } else {
+          api.show(nodoTrack.instanceID);
+        }
+      }
+    }
+  }
+
   function analizarModelo(apiInstance) {
     listaMateriales = [];
+    nodosGeometriaCrudos = [];
+    materialesListos = false;
+    grafoListo = false;
     actualizarContadorMateriales();
     actualizarEstadoOjoGlobalMateriales();
 
     apiInstance.getMaterialList((err, materials) => {
-      if (err || !materials) return;
+      if (!err && materials) {
+        listaMateriales = materials.map((mat, idx) => {
+          const chOpacity = mat.channels && mat.channels.Opacity ? mat.channels.Opacity : {};
+          const opacidadInicial = chOpacity.enable && typeof chOpacity.factor === 'number'
+            ? chOpacity.factor
+            : 1.0;
 
-      listaMateriales = materials.map((mat, idx) => {
-        const chOpacity = mat.channels && mat.channels.Opacity ? mat.channels.Opacity : {};
-        const opacidadInicial = chOpacity.enable && typeof chOpacity.factor === 'number'
-          ? chOpacity.factor
-          : 1.0;
+          return {
+            mat: mat,
+            nombre: (mat.name || '').trim() || `Material ${idx + 1}`,
+            colorCss: extraerColorMaterialCSS(mat),
+            opacidad: opacidadInicial,
+            opacidadPrevia: opacidadInicial > 0 ? opacidadInicial : 1.0,
+            origEnable: Boolean(chOpacity.enable),
+            origType: chOpacity.type || 'alphaBlend',
+            nodosGeom: []
+          };
+        });
+      }
 
-        return {
-          mat: mat,
-          nombre: (mat.name || '').trim() || `Material ${idx + 1}`,
-          colorCss: extraerColorMaterialCSS(mat),
-          opacidad: opacidadInicial,
-          opacidadPrevia: opacidadInicial > 0 ? opacidadInicial : 1.0,
-          origEnable: Boolean(chOpacity.enable),
-          origType: chOpacity.type || 'alphaBlend'
-        };
-      });
-
+      materialesListos = true;
       actualizarContadorMateriales();
       actualizarEstadoOjoGlobalMateriales();
       renderizarListaMateriales();
+      vincularNodosYMateriales();
     });
+
+    const procesarGrafo = (err, graph) => {
+      if (!err && graph) {
+        nodosGeometriaCrudos = recolectarNodosGeometria(graph, []);
+      }
+      grafoListo = true;
+      vincularNodosYMateriales();
+    };
+
+    if (typeof apiInstance.getSceneGraph === 'function') {
+      apiInstance.getSceneGraph((err, graph) => {
+        if (!err && graph) {
+          procesarGrafo(null, graph);
+        } else if (typeof apiInstance.getNodeMap === 'function') {
+          apiInstance.getNodeMap((errMap, nodeMap) => {
+            if (!errMap && nodeMap) {
+              nodosGeometriaCrudos = Object.values(nodeMap).filter((n) => {
+                const t = String((n && n.type) || '').toLowerCase();
+                return (t === 'geometry' || t === 'riggeometry') && n.instanceID !== undefined;
+              });
+            }
+            grafoListo = true;
+            vincularNodosYMateriales();
+          });
+        } else {
+          grafoListo = true;
+        }
+      });
+    } else {
+      grafoListo = true;
+    }
   }
 
   function extraerColorMaterialCSS(mat) {
@@ -1051,7 +1195,7 @@
     countMateriales.textContent = `(${listaMateriales.length}) ${flechaMat}`;
   }
 
-  // 4. (ACTIVAR / DESACTIVAR TODOS)
+  // 4. BOTÓN DE OJO GLOBAL DE MATERIALES (ACTIVAR / DESACTIVAR TODOS)
   function actualizarEstadoOjoGlobalMateriales() {
     if (listaMateriales.length === 0) {
       btnOjoTodosMateriales.classList.add('sin-items');
@@ -1120,7 +1264,7 @@
       const tarjeta = document.createElement('div');
       tarjeta.className = 'item-material';
 
-      // Fila superior: 
+      // Fila superior: muestra de color + nombre + porcentaje
       const top = document.createElement('div');
       top.className = 'mat-top';
 
@@ -1141,7 +1285,7 @@
       top.appendChild(nombre);
       top.appendChild(pct);
 
-      // Fila inferior: slider de opacidad
+      // Fila inferior: slider de opacidad + botón ojo
       const controles = document.createElement('div');
       controles.className = 'mat-controles';
 
@@ -1216,6 +1360,8 @@
     }
 
     api.setMaterial(mat);
+    // Si opacidad === 0%, oculta también las mallas asociadas para que el raycast las ignore al medir
+    sincronizarVisibilidadNodosDeMaterial(itemMat);
   }
 
   // 6. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
@@ -1232,6 +1378,9 @@
     ultimaMedicion = null;
     modoMedicion = false;
     listaMateriales = [];
+    nodosGeometriaCrudos = [];
+    materialesListos = false;
+    grafoListo = false;
     contListaMateriales.innerHTML = '';
     cerrarMateriales();
     actualizarEstadoOjoGlobalMateriales();
@@ -1261,7 +1410,6 @@
         api.start();
 
         api.addEventListener('viewerready', function () {
-          // Obtener FOV real del modelo
           if (typeof api.getFov === 'function') {
             api.getFov(function (err, fov) {
               if (!err && typeof fov === 'number' && fov > 0) {
@@ -1271,7 +1419,6 @@
             });
           }
 
-          // Obtener estado inicial de cámara
           api.getCameraLookAt(function (err, cam) {
             if (!err && cam && Array.isArray(cam.position) && Array.isArray(cam.target)) {
               camaraActual = {
@@ -1313,7 +1460,6 @@
               textoEtiqueta.textContent = ultimaMedicion;
             }
 
-            // Calibrar focal exacta y actualizar cámara en el instante del toque
             api.getCameraLookAt(function (err, cam) {
               if (!err && cam && Array.isArray(cam.position) && Array.isArray(cam.target)) {
                 camaraActual = {
