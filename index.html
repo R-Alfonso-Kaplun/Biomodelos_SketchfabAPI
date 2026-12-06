@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <!-- Mantiene fija la distribución de escritorio en dispositivos móviles -->
   <meta name="viewport" content="width=1024, user-scalable=no" />
-  <title>Visor 3D Interactivo - Materiales y Medición 3D</title>
+  <title>Visor 3D Interactivo - Materiales y Medición</title>
   <script>
-    
+    // Detecta dispositivos móviles antes del renderizado para duplicar tamaños de texto sin parpadeos
     (function () {
       const uaMovil = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
       const tactilMovil = navigator.maxTouchPoints > 1 && Math.min(window.screen.width, window.screen.height) < 1024;
@@ -61,7 +62,7 @@
       transform: translateZ(0);
     }
 
-    /* Panel superior con estado */
+    /* Panel superior con estado, indicador P1 activo y última medición */
     #panel-superior {
       position: absolute;
       top: 14px;
@@ -129,7 +130,7 @@
     }
 
     /* =====================================================================
-       ESQUINA SUPERIOR DERECHA: 
+       ESQUINA SUPERIOR DERECHA: MATERIALES + OJO GLOBAL
        ===================================================================== */
     #panel-derecho {
       position: absolute;
@@ -160,7 +161,7 @@
       pointer-events: auto;
     }
 
-    /* Botón desplegable */
+    /* Botón desplegable con el contador (n°) al lado del texto */
     .btn-lateral {
       flex: 1;
       height: 46px;
@@ -395,7 +396,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR DERECHA: 
+       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN
        ===================================================================== */
     #columna-medir {
       position: absolute;
@@ -448,7 +449,7 @@
     }
 
     /* =====================================================================
-       MODAL PARA INGRESAR NUEVO ID 
+       MODAL PARA INGRESAR NUEVO ID DE MODELO
        ===================================================================== */
     #modal-fondo {
       display: none;
@@ -537,7 +538,7 @@
     }
 
     /* =====================================================================
-       TAMAÑO DE TEXTO EN DISPOSITIVOS MÓVILES
+       DUPLICACIÓN DE TAMAÑO DE TEXTO (2X) EN DISPOSITIVOS MÓVILES
        ===================================================================== */
     html.es-movil #panel-superior {
       left: 348px;
@@ -699,7 +700,7 @@
     <iframe id="api-frame" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
   </div>
 
-  <!-- Capa SVG para marcadores y barra conectora proyectada en 3D -->
+  <!-- Capa SVG para marcadores y línea conectora -->
   <svg id="capa-svg" xmlns="http://www.w3.org/2000/svg">
     <line id="linea-borde" x1="0" y1="0" x2="0" y2="0" stroke="#000000" stroke-width="6" stroke-linecap="round" visibility="hidden" />
     <line id="linea-cota" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" visibility="hidden" />
@@ -768,9 +769,9 @@
 
 <script>
   // 1. CONFIGURACIÓN PRINCIPAL
-  const UID_POR_DEFECTO = 'fd086635dd0e4cd6ba386d8d9007f875'; // <-- ID inicial si no hay uno guardado
+  const UID_POR_DEFECTO = 'TU_MODEL_UID_AQUI'; // <-- ID inicial si no hay uno guardado
   const FACTOR_ESCALA = 1.0;                   // Ej. 0.001 si el modelo está en mm y quieres metros
-  const UNIDAD = 'mm';                          // Unidad: 'mm', 'cm', 'm'
+  const UNIDAD = 'm';                          // Unidad: 'mm', 'cm', 'm'
   const STORAGE_KEY = 'sketchfab_ultimo_uid';
 
   const ES_MOVIL = document.documentElement.classList.contains('es-movil');
@@ -778,14 +779,14 @@
   let uidActual = localStorage.getItem(STORAGE_KEY) || UID_POR_DEFECTO;
   let api = null;
 
-  // Estado de medición 3D persistente
+  // Estado de medición
   let modoMedicion = false;
-  let puntos = []; // [{ pos3D: [x,y,z], x, y, visibleCamara }]
+  let puntos = [];
   let ultimaMedicion = null;
-  let proyeccionEnCurso = false;
+  let ultimoToqueMs = 0;
 
   // Estado de análisis del modelo (Materiales)
-  let listaMateriales = [];
+  let listaMateriales = [];  // [{ mat, nombre, colorCss, opacidad, opacidadPrevia, origEnable, origType }]
   let materialesAbierto = false;
 
   // Iconos SVG para ojo abierto y ojo oculto/translúcido
@@ -851,7 +852,17 @@
     svg.setAttribute('width', window.innerWidth);
     svg.setAttribute('height', window.innerHeight);
   }
-  window.addEventListener('resize', ajustarTamanoSVG);
+  window.addEventListener('resize', () => {
+    ajustarTamanoSVG();
+    if (puntos.length === 1) {
+      puntos[0].enPantalla = false;
+      ocultarGraficosSVG();
+      actualizarUI();
+    } else if (puntos.length === 2) {
+      puntos = [];
+      ocultarGraficosSVG();
+    }
+  });
   ajustarTamanoSVG();
 
   function extraerUID(entrada) {
@@ -860,97 +871,7 @@
     return coincidencia ? coincidencia[1] : limpio;
   }
 
-  // 2. PROYECCIÓN CONTINUA DE COORDENADAS 3D A PANTALLA 2D (ESTILO SKETCHFAB LABS)
-  function proyectarPunto3D(pos3D, callback) {
-    if (!api) {
-      callback(null);
-      return;
-    }
-
-    api.getWorldToScreenCoordinates(pos3D, function (arg1, arg2) {
-      const res = arg2 !== undefined ? arg2 : arg1;
-      if (!res) {
-        callback(null);
-        return;
-      }
-
-      const canvasCoord = Array.isArray(res) ? res : res.canvasCoord;
-      const glCoord = res.glCoord;
-
-      if (!Array.isArray(canvasCoord) || canvasCoord.length < 2) {
-        callback(null);
-        return;
-      }
-
-      // En WebGL, glCoord[2] dentro de [0, 1] indica que el punto está frente a la cámara
-      const delanteDeCamara = !Array.isArray(glCoord) || (glCoord[2] >= 0 && glCoord[2] <= 1);
-
-      callback({
-        x: canvasCoord[0],
-        y: canvasCoord[1],
-        visibleCamara: delanteDeCamara
-      });
-    });
-  }
-
-  function iniciarBucleProyeccion() {
-    function actualizarFotograma() {
-      if (api && puntos.length > 0 && !proyeccionEnCurso) {
-        proyeccionEnCurso = true;
-
-        if (puntos.length === 1) {
-          proyectarPunto3D(puntos[0].pos3D, (p1Proj) => {
-            if (p1Proj && puntos.length >= 1) {
-              puntos[0].x = p1Proj.x;
-              puntos[0].y = p1Proj.y;
-              puntos[0].visibleCamara = p1Proj.visibleCamara;
-              renderizarSVG();
-            }
-            proyeccionEnCurso = false;
-          });
-        } else if (puntos.length >= 2) {
-          let p1Proj = null;
-          let p2Proj = null;
-          let pendientes = 2;
-
-          const alCompletarAmbos = () => {
-            pendientes--;
-            if (pendientes === 0) {
-              if (puntos.length >= 2) {
-                if (p1Proj) {
-                  puntos[0].x = p1Proj.x;
-                  puntos[0].y = p1Proj.y;
-                  puntos[0].visibleCamara = p1Proj.visibleCamara;
-                }
-                if (p2Proj) {
-                  puntos[1].x = p2Proj.x;
-                  puntos[1].y = p2Proj.y;
-                  puntos[1].visibleCamara = p2Proj.visibleCamara;
-                }
-                renderizarSVG();
-              }
-              proyeccionEnCurso = false;
-            }
-          };
-
-          proyectarPunto3D(puntos[0].pos3D, (res) => {
-            p1Proj = res;
-            alCompletarAmbos();
-          });
-
-          proyectarPunto3D(puntos[1].pos3D, (res) => {
-            p2Proj = res;
-            alCompletarAmbos();
-          });
-        }
-      }
-      requestAnimationFrame(actualizarFotograma);
-    }
-    requestAnimationFrame(actualizarFotograma);
-  }
-  iniciarBucleProyeccion();
-
-  // 3. ANÁLISIS DE MATERIALES DEL MODELO
+  // 2. ANÁLISIS DE MATERIALES DEL MODELO
   function analizarModelo(apiInstance) {
     listaMateriales = [];
     actualizarContadorMateriales();
@@ -999,7 +920,7 @@
     countMateriales.textContent = `(${listaMateriales.length}) ${flechaMat}`;
   }
 
-  // 4. BOTÓN DE OJO GLOBAL DE MATERIALES (ACTIVAR / DESACTIVAR TODOS)
+  // 3. BOTÓN DE OJO GLOBAL DE MATERIALES (ACTIVAR / DESACTIVAR TODOS)
   function actualizarEstadoOjoGlobalMateriales() {
     if (listaMateriales.length === 0) {
       btnOjoTodosMateriales.classList.add('sin-items');
@@ -1039,7 +960,7 @@
     renderizarListaMateriales();
   });
 
-  // 5. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER MATERIALES)
+  // 4. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER MATERIALES)
   function alternarMateriales() {
     materialesAbierto = !materialesAbierto;
     btnMateriales.classList.toggle('activo', materialesAbierto);
@@ -1166,13 +1087,12 @@
     api.setMaterial(mat);
   }
 
-  // 6. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
+  // 5. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
   function cargarModelo(nuevoUid) {
     uidActual = nuevoUid;
     localStorage.setItem(STORAGE_KEY, nuevoUid);
 
     api = null;
-    proyeccionEnCurso = false;
     puntos = [];
     ultimaMedicion = null;
     modoMedicion = false;
@@ -1212,6 +1132,8 @@
           api.addEventListener('click', function (info) {
             if (!modoMedicion || !info || !info.position3D || !info.position2D) return;
 
+            ultimoToqueMs = Date.now();
+
             if (puntos.length >= 2) {
               puntos = [];
               ocultarGraficosSVG();
@@ -1221,7 +1143,7 @@
               pos3D: info.position3D,
               x: info.position2D[0],
               y: info.position2D[1],
-              visibleCamara: true
+              enPantalla: true
             });
 
             if (puntos.length === 2) {
@@ -1233,6 +1155,20 @@
             renderizarSVG();
             actualizarUI();
           });
+
+          api.addEventListener('camerastart', function () {
+            if (Date.now() - ultimoToqueMs < 80) return;
+
+            if (puntos.length === 1) {
+              puntos[0].enPantalla = false;
+              ocultarGraficosSVG();
+              actualizarUI();
+            } else if (puntos.length === 2) {
+              puntos = [];
+              ocultarGraficosSVG();
+              actualizarUI();
+            }
+          });
         });
       },
       error: function () {
@@ -1241,7 +1177,7 @@
     });
   }
 
-  // 7. EVENTOS DEL MODAL DE CAMBIO DE MODELO
+  // 6. EVENTOS DEL MODAL DE CAMBIO DE MODELO
   btnModelo.addEventListener('click', () => {
     inputUid.value = uidActual !== 'TU_MODEL_UID_AQUI' ? uidActual : '';
     errorUid.style.display = 'none';
@@ -1275,16 +1211,15 @@
     }
   });
 
-  // 8. CONTROLES DE MEDICIÓN
+  // 7. CONTROLES DE MEDICIÓN
   btnMedir.addEventListener('click', () => {
     if (!api) return;
     modoMedicion = !modoMedicion;
     btnMedir.classList.toggle('activo', modoMedicion);
     btnMedir.textContent = modoMedicion ? 'Midiendo...' : 'Medir';
+    btnBorrar.style.display = modoMedicion ? 'block' : 'none';
 
-    // Si se sale del modo medición con un punto incompleto, se cancela;
-    // si ya hay 2 puntos medidos, permanece anclado en 3D sobre el modelo.
-    if (!modoMedicion && puntos.length < 2) {
+    if (!modoMedicion) {
       puntos = [];
       ocultarGraficosSVG();
     }
@@ -1299,11 +1234,11 @@
   });
 
   function actualizarUI() {
-    btnBorrar.style.display = (modoMedicion || puntos.length > 0) ? 'block' : 'none';
-
     if (modoMedicion && puntos.length === 1) {
       badgeP1.style.display = 'block';
-      badgeP1.textContent = '📍 Punto P1 fijado en 3D — Rota libremente y toca P2';
+      badgeP1.textContent = puntos[0].enPantalla
+        ? '📍 Punto P1 fijado — Toca P2 o rota el modelo'
+        : '📍 Punto P1 guardado en 3D — Toca el punto P2';
     } else {
       badgeP1.style.display = 'none';
     }
@@ -1323,9 +1258,11 @@
     if (puntos.length === 0) {
       panelEstado.textContent = 'Toca el punto inicial (P1)';
     } else if (puntos.length === 1) {
-      panelEstado.textContent = 'P1 fijado — Toca el punto final (P2)';
+      panelEstado.textContent = puntos[0].enPantalla
+        ? 'P1 fijado — Toca el punto final (P2)'
+        : 'Vista movida (P1 sigue activo) — Toca P2';
     } else if (puntos.length === 2) {
-      panelEstado.textContent = 'Medición fijada en 3D — Toca para medir otro punto';
+      panelEstado.textContent = 'Medición completada — Toca para medir otro punto';
     }
   }
 
@@ -1336,7 +1273,7 @@
     return (Math.sqrt(dx * dx + dy * dy + dz * dz) * FACTOR_ESCALA).toFixed(3);
   }
 
-  // 9. DIBUJADO EN PANTALLA
+  // 8. DIBUJADO EN PANTALLA
   function posicionarPunto(els, x, y) {
     els.halo.setAttribute('cx', x);
     els.halo.setAttribute('cy', y);
@@ -1351,18 +1288,14 @@
   }
 
   function mostrarEtiquetaFlotante(cx, cy) {
-    if (!ultimaMedicion) return;
     const escala = ES_MOVIL ? 2 : 1;
     const anchoCaja = Math.max(86 * escala, ultimaMedicion.length * 8.5 * escala + 22 * escala);
     const altoCaja = 28 * escala;
     const xSeguro = Math.min(
-      Math.max(cx, anchoCaja / 2 + 12),
-      window.innerWidth - anchoCaja / 2 - 12
+      Math.max(cx, anchoCaja / 2 + 10),
+      window.innerWidth - anchoCaja / 2 - 10
     );
-    const ySeguro = Math.min(
-      Math.max(cy, altoCaja / 2 + 12),
-      window.innerHeight - altoCaja / 2 - 12
-    );
+    const ySeguro = Math.max(cy, altoCaja / 2 + 10);
 
     fondoEtiqueta.setAttribute('x', xSeguro - anchoCaja / 2);
     fondoEtiqueta.setAttribute('y', ySeguro - altoCaja / 2);
@@ -1376,42 +1309,22 @@
   }
 
   function renderizarSVG() {
-    if (puntos.length === 0) {
-      ocultarGraficosSVG();
-      return;
-    }
-
     if (puntos.length === 1) {
-      Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
-      [lineaBorde, lineaCota, fondoEtiqueta, textoEtiqueta].forEach(el => {
-        el.setAttribute('visibility', 'hidden');
-      });
-
-      if (puntos[0].visibleCamara) {
+      if (puntos[0].enPantalla) {
         posicionarPunto(p1Els, puntos[0].x, puntos[0].y);
-      } else {
-        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
       }
       return;
     }
 
-    if (puntos.length >= 2) {
+    if (puntos.length === 2) {
       const p1 = puntos[0];
       const p2 = puntos[1];
 
-      if (p1.visibleCamara) {
+      posicionarPunto(p2Els, p2.x, p2.y);
+
+      if (p1.enPantalla) {
         posicionarPunto(p1Els, p1.x, p1.y);
-      } else {
-        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
-      }
 
-      if (p2.visibleCamara) {
-        posicionarPunto(p2Els, p2.x, p2.y);
-      } else {
-        Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
-      }
-
-      if (p1.visibleCamara && p2.visibleCamara) {
         [lineaBorde, lineaCota].forEach(linea => {
           linea.setAttribute('x1', p1.x);
           linea.setAttribute('y1', p1.y);
@@ -1424,17 +1337,10 @@
         const my = ((p1.y + p2.y) / 2) - (ES_MOVIL ? 34 : 22);
         mostrarEtiquetaFlotante(mx, my);
       } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
         lineaBorde.setAttribute('visibility', 'hidden');
         lineaCota.setAttribute('visibility', 'hidden');
-
-        if (p2.visibleCamara) {
-          mostrarEtiquetaFlotante(p2.x, p2.y - (ES_MOVIL ? 38 : 26));
-        } else if (p1.visibleCamara) {
-          mostrarEtiquetaFlotante(p1.x, p1.y - (ES_MOVIL ? 38 : 26));
-        } else {
-          fondoEtiqueta.setAttribute('visibility', 'hidden');
-          textoEtiqueta.setAttribute('visibility', 'hidden');
-        }
+        mostrarEtiquetaFlotante(p2.x, p2.y - (ES_MOVIL ? 38 : 26));
       }
     }
   }
