@@ -2,9 +2,18 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <!-- Mantiene fija la distribución y proporciones de computadora en dispositivos móviles -->
   <meta name="viewport" content="width=1024, user-scalable=no" />
-  <title>Visor 3D Interactivo - Submallas, Materiales y Medición</title>
+  <title>Visor 3D Interactivo - Materiales y Medición 3D</title>
+  <script>
+    
+    (function () {
+      const uaMovil = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      const tactilMovil = navigator.maxTouchPoints > 1 && Math.min(window.screen.width, window.screen.height) < 1024;
+      if (uaMovil || tactilMovil) {
+        document.documentElement.classList.add('es-movil');
+      }
+    })();
+  </script>
   <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
   <style>
     * {
@@ -52,7 +61,7 @@
       transform: translateZ(0);
     }
 
-    /* Panel superior con estado, indicador P1 activo y última medición */
+    /* Panel superior con estado */
     #panel-superior {
       position: absolute;
       top: 14px;
@@ -120,7 +129,7 @@
     }
 
     /* =====================================================================
-       ESQUINA SUPERIOR DERECHA: SUBMALLAS Y MATERIALES
+       ESQUINA SUPERIOR DERECHA: 
        ===================================================================== */
     #panel-derecho {
       position: absolute;
@@ -139,7 +148,7 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 5px;
-      width: 200px;
+      width: 205px;
       pointer-events: none;
     }
 
@@ -151,10 +160,11 @@
       pointer-events: auto;
     }
 
+    /* Botón desplegable */
     .btn-lateral {
       flex: 1;
       height: 46px;
-      padding: 5px 8px;
+      padding: 5px 10px;
       border-radius: 11px;
       font-size: 12px;
       line-height: 1.2;
@@ -164,10 +174,11 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 5px;
+      white-space: nowrap;
     }
 
     .btn-lateral .btn-titulo {
@@ -178,7 +189,7 @@
     .btn-lateral .btn-contador {
       font-size: 11px;
       color: #38bdf8;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .btn-lateral.activo {
@@ -238,8 +249,8 @@
       flex-direction: column;
       gap: 5px;
       width: 100%;
-      max-height: 36vh;
-      max-height: calc(100dvh - 290px);
+      max-height: 45vh;
+      max-height: calc(100dvh - 240px);
       overflow-y: auto;
       padding: 6px;
       border-radius: 11px;
@@ -269,18 +280,6 @@
       text-align: center;
       padding: 8px 4px;
       line-height: 1.3;
-    }
-
-    .item-submalla {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      min-height: 32px;
-      padding: 4px 8px;
-      border-radius: 8px;
-      background: rgba(30, 41, 59, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.09);
     }
 
     .nombre-item {
@@ -376,7 +375,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID 
+       ESQUINA INFERIOR IZQUIERDA: BOTÓN MODELO ID
        ===================================================================== */
     #btn-modelo {
       position: absolute;
@@ -396,7 +395,7 @@
     }
 
     /* =====================================================================
-       ESQUINA INFERIOR DERECHA: COLUMNA DE MEDICIÓN 
+       ESQUINA INFERIOR DERECHA: 
        ===================================================================== */
     #columna-medir {
       position: absolute;
@@ -449,7 +448,7 @@
     }
 
     /* =====================================================================
-       MODAL PARA INGRESAR NUEVO ID DE MODELO
+       MODAL PARA INGRESAR NUEVO ID 
        ===================================================================== */
     #modal-fondo {
       display: none;
@@ -536,6 +535,161 @@
       background: #0284c7;
       color: #ffffff;
     }
+
+    /* =====================================================================
+       TAMAÑO DE TEXTO EN DISPOSITIVOS MÓVILES
+       ===================================================================== */
+    html.es-movil #panel-superior {
+      left: 348px;
+      max-width: 672px;
+      gap: 10px;
+    }
+
+    html.es-movil #panel-estado {
+      font-size: 26px;
+      padding: 10px 22px;
+    }
+
+    html.es-movil #badge-p1 {
+      font-size: 26px;
+      padding: 9px 20px;
+    }
+
+    html.es-movil #badge-medicion {
+      font-size: 28px;
+      padding: 10px 22px;
+    }
+
+    html.es-movil .bloque-acordeon {
+      width: 315px;
+      gap: 8px;
+    }
+
+    html.es-movil .btn-lateral {
+      height: 62px;
+      padding: 6px 12px;
+      gap: 6px;
+    }
+
+    html.es-movil .btn-lateral .btn-titulo {
+      font-size: 24px;
+    }
+
+    html.es-movil .btn-lateral .btn-contador {
+      font-size: 22px;
+    }
+
+    html.es-movil .btn-ojo-global {
+      width: 62px;
+      height: 62px;
+    }
+
+    html.es-movil .btn-ojo-global svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    html.es-movil .lista-acordeon {
+      max-height: calc(100dvh - 310px);
+      gap: 8px;
+      padding: 8px;
+    }
+
+    html.es-movil .mensaje-vacio {
+      font-size: 22px;
+      padding: 12px 6px;
+    }
+
+    html.es-movil .item-material {
+      min-height: 74px;
+      padding: 8px 10px;
+      gap: 6px;
+    }
+
+    html.es-movil .muestra-color {
+      width: 14px;
+      height: 14px;
+    }
+
+    html.es-movil .nombre-item {
+      font-size: 23px;
+    }
+
+    html.es-movil .valor-opacidad {
+      font-size: 21px;
+      min-width: 58px;
+    }
+
+    html.es-movil input[type="range"].slider-opacidad {
+      height: 26px;
+    }
+
+    html.es-movil .btn-ojo {
+      width: 38px;
+      height: 36px;
+    }
+
+    html.es-movil .btn-ojo svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    html.es-movil #btn-modelo {
+      bottom: 72px;
+      width: 185px;
+      min-height: 62px;
+      padding: 8px 14px;
+      font-size: 26px;
+    }
+
+    html.es-movil #columna-medir {
+      bottom: 72px;
+      width: 245px;
+      gap: 8px;
+    }
+
+    html.es-movil #btn-borrar,
+    html.es-movil #btn-medir {
+      min-height: 62px;
+      padding: 8px 14px;
+      font-size: 28px;
+    }
+
+    html.es-movil #p1-texto,
+    html.es-movil #p2-texto,
+    html.es-movil #texto-etiqueta {
+      font-size: 26px;
+    }
+
+    html.es-movil #modal-caja {
+      max-width: 640px;
+      padding: 26px;
+    }
+
+    html.es-movil #modal-caja h2 {
+      font-size: 34px;
+      margin-bottom: 10px;
+    }
+
+    html.es-movil #modal-caja p {
+      font-size: 26px;
+      margin-bottom: 18px;
+    }
+
+    html.es-movil #input-uid {
+      font-size: 32px;
+      padding: 14px 16px;
+    }
+
+    html.es-movil #error-uid {
+      font-size: 24px;
+    }
+
+    html.es-movil #btn-cancelar-modal,
+    html.es-movil #btn-cargar-modal {
+      min-height: 64px;
+      font-size: 28px;
+    }
   </style>
 </head>
 <body>
@@ -545,7 +699,7 @@
     <iframe id="api-frame" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
   </div>
 
-  <!-- Capa SVG para marcadores y línea conectora -->
+  <!-- Capa SVG para marcadores y barra conectora proyectada en 3D -->
   <svg id="capa-svg" xmlns="http://www.w3.org/2000/svg">
     <line id="linea-borde" x1="0" y1="0" x2="0" y2="0" stroke="#000000" stroke-width="6" stroke-linecap="round" visibility="hidden" />
     <line id="linea-cota" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" visibility="hidden" />
@@ -574,21 +728,8 @@
     <div id="badge-medicion"></div>
   </div>
 
-  <!-- Esquina superior derecha en acordeón  -->
+  <!-- Esquina superior derecha en acordeón (Materiales + Ojo global) -->
   <div id="panel-derecho">
-    <!-- Bloque 1: Submallas -->
-    <div class="bloque-acordeon">
-      <div class="fila-cabecera-acordeon">
-        <button id="btn-submallas" class="btn-lateral">
-          <span class="btn-titulo">Submallas</span>
-          <span id="count-submallas" class="btn-contador">(0) ▾</span>
-        </button>
-        <button id="btn-ojo-todas-submallas" class="btn-ojo-global sin-items" title="Ocultar o mostrar todas las submallas"></button>
-      </div>
-      <div id="lista-submallas" class="lista-acordeon"></div>
-    </div>
-
-    <!-- Bloque 2: Materiales -->
     <div class="bloque-acordeon">
       <div class="fila-cabecera-acordeon">
         <button id="btn-materiales" class="btn-lateral">
@@ -604,7 +745,7 @@
   <!-- Esquina inferior izquierda: Modelo ID -->
   <button id="btn-modelo">Modelo ID</button>
 
-  <!-- Esquina inferior derecha:  -->
+  <!-- Esquina inferior derecha: Medir + Borrar contextual -->
   <div id="columna-medir">
     <button id="btn-borrar">Borrar medición</button>
     <button id="btn-medir">Medir</button>
@@ -632,19 +773,20 @@
   const UNIDAD = 'mm';                          // Unidad: 'mm', 'cm', 'm'
   const STORAGE_KEY = 'sketchfab_ultimo_uid';
 
+  const ES_MOVIL = document.documentElement.classList.contains('es-movil');
+
   let uidActual = localStorage.getItem(STORAGE_KEY) || UID_POR_DEFECTO;
   let api = null;
 
-  // Estado de medición
+  // Estado de medición 3D persistente
   let modoMedicion = false;
-  let puntos = [];
+  let puntos = []; // [{ pos3D: [x,y,z], x, y, visibleCamara }]
   let ultimaMedicion = null;
-  let ultimoToqueMs = 0;
+  let proyeccionEnCurso = false;
 
-  // Estado de análisis del modelo (Submallas y Materiales)
-  let listaSubmallas = [];   // [{ id, nombre, visible }]
-  let listaMateriales = [];  // [{ mat, nombre, colorCss, opacidad, opacidadPrevia, origEnable, origType }]
-  let seccionAbierta = null; // 'submallas' | 'materiales' | null
+  // Estado de análisis del modelo (Materiales)
+  let listaMateriales = [];
+  let materialesAbierto = false;
 
   // Iconos SVG para ojo abierto y ojo oculto/translúcido
   const SVG_OJO_ABIERTO = `
@@ -665,12 +807,7 @@
   const badgeP1 = document.getElementById('badge-p1');
   const badgeMedicion = document.getElementById('badge-medicion');
 
-  // Referencias del acordeón derecho y ojos globales
-  const btnSubmallas = document.getElementById('btn-submallas');
-  const countSubmallas = document.getElementById('count-submallas');
-  const btnOjoTodasSubmallas = document.getElementById('btn-ojo-todas-submallas');
-  const contListaSubmallas = document.getElementById('lista-submallas');
-
+  // Referencias del acordeón derecho (Materiales + ojo global)
   const btnMateriales = document.getElementById('btn-materiales');
   const countMateriales = document.getElementById('count-materiales');
   const btnOjoTodosMateriales = document.getElementById('btn-ojo-todos-materiales');
@@ -707,25 +844,14 @@
   const fondoEtiqueta = document.getElementById('fondo-etiqueta');
   const textoEtiqueta = document.getElementById('texto-etiqueta');
 
-  // Inicializar iconos de los botones globales
-  btnOjoTodasSubmallas.innerHTML = SVG_OJO_ABIERTO;
+  // Inicializar icono del botón global de materiales
   btnOjoTodosMateriales.innerHTML = SVG_OJO_ABIERTO;
 
   function ajustarTamanoSVG() {
     svg.setAttribute('width', window.innerWidth);
     svg.setAttribute('height', window.innerHeight);
   }
-  window.addEventListener('resize', () => {
-    ajustarTamanoSVG();
-    if (puntos.length === 1) {
-      puntos[0].enPantalla = false;
-      ocultarGraficosSVG();
-      actualizarUI();
-    } else if (puntos.length === 2) {
-      puntos = [];
-      ocultarGraficosSVG();
-    }
-  });
+  window.addEventListener('resize', ajustarTamanoSVG);
   ajustarTamanoSVG();
 
   function extraerUID(entrada) {
@@ -734,78 +860,102 @@
     return coincidencia ? coincidencia[1] : limpio;
   }
 
-  // 2. ANÁLISIS DE CARACTERÍSTICAS DEL MODELO (SUBMALLAS Y MATERIALES)
-  function analizarModelo(apiInstance) {
-    listaSubmallas = [];
-    listaMateriales = [];
-    actualizarContadoresBotones();
-    actualizarEstadoOjoGlobalSubmallas();
-    actualizarEstadoOjoGlobalMateriales();
+  // 2. PROYECCIÓN CONTINUA DE COORDENADAS 3D A PANTALLA 2D (ESTILO SKETCHFAB LABS)
+  function proyectarPunto3D(pos3D, callback) {
+    if (!api) {
+      callback(null);
+      return;
+    }
 
-    // A. Analizar Submallas (Scene Graph)
-    apiInstance.getNodeMap((err, nodes) => {
-      if (err || !nodes) return;
+    api.getWorldToScreenCoordinates(pos3D, function (arg1, arg2) {
+      const res = arg2 !== undefined ? arg2 : arg1;
+      if (!res) {
+        callback(null);
+        return;
+      }
 
-      const todosLosNodos = Object.values(nodes);
-      const mapaPadre = new Map();
-      todosLosNodos.forEach((nodo) => {
-        if (Array.isArray(nodo.children)) {
-          nodo.children.forEach((hijoId) => mapaPadre.set(hijoId, nodo));
-        }
+      const canvasCoord = Array.isArray(res) ? res : res.canvasCoord;
+      const glCoord = res.glCoord;
+
+      if (!Array.isArray(canvasCoord) || canvasCoord.length < 2) {
+        callback(null);
+        return;
+      }
+
+      // En WebGL, glCoord[2] dentro de [0, 1] indica que el punto está frente a la cámara
+      const delanteDeCamara = !Array.isArray(glCoord) || (glCoord[2] >= 0 && glCoord[2] <= 1);
+
+      callback({
+        x: canvasCoord[0],
+        y: canvasCoord[1],
+        visibleCamara: delanteDeCamara
       });
+    });
+  }
 
-      const nombresRaiz = new Set([
-        'rootnode', 'sketchfab_scene', 'gltf_scenerootnode', 'osg_scene', 'scene', ''
-      ]);
-      const nombresGenericos = new Set([
-        'geometry', 'mesh', 'default', 'primitive', 'object', 'node', ''
-      ]);
+  function iniciarBucleProyeccion() {
+    function actualizarFotograma() {
+      if (api && puntos.length > 0 && !proyeccionEnCurso) {
+        proyeccionEnCurso = true;
 
-      const nodosGeometria = todosLosNodos.filter(
-        (n) => n.type === 'Geometry' || n.type === 'RigGeometry'
-      );
+        if (puntos.length === 1) {
+          proyectarPunto3D(puntos[0].pos3D, (p1Proj) => {
+            if (p1Proj && puntos.length >= 1) {
+              puntos[0].x = p1Proj.x;
+              puntos[0].y = p1Proj.y;
+              puntos[0].visibleCamara = p1Proj.visibleCamara;
+              renderizarSVG();
+            }
+            proyeccionEnCurso = false;
+          });
+        } else if (puntos.length >= 2) {
+          let p1Proj = null;
+          let p2Proj = null;
+          let pendientes = 2;
 
-      const idsRegistrados = new Set();
-      let contadorSinNombre = 1;
+          const alCompletarAmbos = () => {
+            pendientes--;
+            if (pendientes === 0) {
+              if (puntos.length >= 2) {
+                if (p1Proj) {
+                  puntos[0].x = p1Proj.x;
+                  puntos[0].y = p1Proj.y;
+                  puntos[0].visibleCamara = p1Proj.visibleCamara;
+                }
+                if (p2Proj) {
+                  puntos[1].x = p2Proj.x;
+                  puntos[1].y = p2Proj.y;
+                  puntos[1].visibleCamara = p2Proj.visibleCamara;
+                }
+                renderizarSVG();
+              }
+              proyeccionEnCurso = false;
+            }
+          };
 
-      nodosGeometria.forEach((geo) => {
-        const nombreGeoLimpio = (geo.name || '').trim();
-        const padre = mapaPadre.get(geo.instanceID);
-        const nombrePadreLimpio = padre ? (padre.name || '').trim() : '';
+          proyectarPunto3D(puntos[0].pos3D, (res) => {
+            p1Proj = res;
+            alCompletarAmbos();
+          });
 
-        let idObjetivo = geo.instanceID;
-        let nombreFinal = '';
-
-        if (nombreGeoLimpio && !nombresGenericos.has(nombreGeoLimpio.toLowerCase())) {
-          nombreFinal = nombreGeoLimpio;
-        } else if (
-          padre &&
-          (padre.type === 'MatrixTransform' || padre.type === 'Group') &&
-          nombrePadreLimpio &&
-          !nombresRaiz.has(nombrePadreLimpio.toLowerCase())
-        ) {
-          idObjetivo = padre.instanceID;
-          nombreFinal = nombrePadreLimpio;
-        } else {
-          nombreFinal = `Submalla ${contadorSinNombre++}`;
-        }
-
-        if (!idsRegistrados.has(idObjetivo)) {
-          idsRegistrados.add(idObjetivo);
-          listaSubmallas.push({
-            id: idObjetivo,
-            nombre: nombreFinal,
-            visible: true
+          proyectarPunto3D(puntos[1].pos3D, (res) => {
+            p2Proj = res;
+            alCompletarAmbos();
           });
         }
-      });
+      }
+      requestAnimationFrame(actualizarFotograma);
+    }
+    requestAnimationFrame(actualizarFotograma);
+  }
+  iniciarBucleProyeccion();
 
-      actualizarContadoresBotones();
-      actualizarEstadoOjoGlobalSubmallas();
-      renderizarListaSubmallas();
-    });
+  // 3. ANÁLISIS DE MATERIALES DEL MODELO
+  function analizarModelo(apiInstance) {
+    listaMateriales = [];
+    actualizarContadorMateriales();
+    actualizarEstadoOjoGlobalMateriales();
 
-    // B. Analizar Materiales
     apiInstance.getMaterialList((err, materials) => {
       if (err || !materials) return;
 
@@ -826,7 +976,7 @@
         };
       });
 
-      actualizarContadoresBotones();
+      actualizarContadorMateriales();
       actualizarEstadoOjoGlobalMateriales();
       renderizarListaMateriales();
     });
@@ -844,31 +994,12 @@
     return '#94a3b8';
   }
 
-  function actualizarContadoresBotones() {
-    const flechaSub = seccionAbierta === 'submallas' ? '▴' : '▾';
-    const flechaMat = seccionAbierta === 'materiales' ? '▴' : '▾';
-    countSubmallas.textContent = `(${listaSubmallas.length}) ${flechaSub}`;
+  function actualizarContadorMateriales() {
+    const flechaMat = materialesAbierto ? '▴' : '▾';
     countMateriales.textContent = `(${listaMateriales.length}) ${flechaMat}`;
   }
 
-  // 3. BOTONES DE OJO GLOBALES (ACTIVAR / DESACTIVAR TODOS)
-  function actualizarEstadoOjoGlobalSubmallas() {
-    if (listaSubmallas.length === 0) {
-      btnOjoTodasSubmallas.classList.add('sin-items');
-      btnOjoTodasSubmallas.classList.remove('estado-oculto');
-      btnOjoTodasSubmallas.innerHTML = SVG_OJO_ABIERTO;
-      return;
-    }
-
-    btnOjoTodasSubmallas.classList.remove('sin-items');
-    const hayAlgunaVisible = listaSubmallas.some((s) => s.visible);
-    btnOjoTodasSubmallas.classList.toggle('estado-oculto', !hayAlgunaVisible);
-    btnOjoTodasSubmallas.innerHTML = hayAlgunaVisible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
-    btnOjoTodasSubmallas.title = hayAlgunaVisible
-      ? 'Ocultar todas las submallas'
-      : 'Mostrar todas las submallas';
-  }
-
+  // 4. BOTÓN DE OJO GLOBAL DE MATERIALES (ACTIVAR / DESACTIVAR TODOS)
   function actualizarEstadoOjoGlobalMateriales() {
     if (listaMateriales.length === 0) {
       btnOjoTodosMateriales.classList.add('sin-items');
@@ -885,24 +1016,6 @@
       ? 'Ocultar todos los materiales'
       : 'Mostrar todos los materiales';
   }
-
-  btnOjoTodasSubmallas.addEventListener('click', () => {
-    if (!api || listaSubmallas.length === 0) return;
-    const hayAlgunaVisible = listaSubmallas.some((s) => s.visible);
-    const nuevoEstado = !hayAlgunaVisible;
-
-    listaSubmallas.forEach((sub) => {
-      sub.visible = nuevoEstado;
-      if (nuevoEstado) {
-        api.show(sub.id);
-      } else {
-        api.hide(sub.id);
-      }
-    });
-
-    actualizarEstadoOjoGlobalSubmallas();
-    renderizarListaSubmallas();
-  });
 
   btnOjoTodosMateriales.addEventListener('click', () => {
     if (!api || listaMateriales.length === 0) return;
@@ -926,76 +1039,22 @@
     renderizarListaMateriales();
   });
 
-  // 4. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER BAJO CADA BOTÓN)
-  function alternarAcordeon(seccion) {
-    seccionAbierta = seccionAbierta === seccion ? null : seccion;
-
-    const subAbierto = seccionAbierta === 'submallas';
-    const matAbierto = seccionAbierta === 'materiales';
-
-    btnSubmallas.classList.toggle('activo', subAbierto);
-    contListaSubmallas.classList.toggle('abierto', subAbierto);
-
-    btnMateriales.classList.toggle('activo', matAbierto);
-    contListaMateriales.classList.toggle('abierto', matAbierto);
-
-    actualizarContadoresBotones();
+  // 5. ACORDEÓN LATERAL DERECHO (DESPLEGAR / CONTRAER MATERIALES)
+  function alternarMateriales() {
+    materialesAbierto = !materialesAbierto;
+    btnMateriales.classList.toggle('activo', materialesAbierto);
+    contListaMateriales.classList.toggle('abierto', materialesAbierto);
+    actualizarContadorMateriales();
   }
 
-  function cerrarAcordeones() {
-    seccionAbierta = null;
-    btnSubmallas.classList.remove('activo');
-    contListaSubmallas.classList.remove('abierto');
+  function cerrarMateriales() {
+    materialesAbierto = false;
     btnMateriales.classList.remove('activo');
     contListaMateriales.classList.remove('abierto');
-    actualizarContadoresBotones();
+    actualizarContadorMateriales();
   }
 
-  btnSubmallas.addEventListener('click', () => alternarAcordeon('submallas'));
-  btnMateriales.addEventListener('click', () => alternarAcordeon('materiales'));
-
-  function renderizarListaSubmallas() {
-    contListaSubmallas.innerHTML = '';
-
-    if (listaSubmallas.length === 0) {
-      contListaSubmallas.innerHTML = '<div class="mensaje-vacio">Sin submallas separadas</div>';
-      return;
-    }
-
-    listaSubmallas.forEach((sub) => {
-      const fila = document.createElement('div');
-      fila.className = 'item-submalla';
-
-      const spanNombre = document.createElement('span');
-      spanNombre.className = 'nombre-item' + (sub.visible ? '' : ' oculto');
-      spanNombre.textContent = sub.nombre;
-      spanNombre.title = sub.nombre;
-
-      const btnOjo = document.createElement('button');
-      btnOjo.className = 'btn-ojo' + (sub.visible ? '' : ' estado-oculto');
-      btnOjo.title = sub.visible ? 'Ocultar submalla' : 'Mostrar submalla';
-      btnOjo.innerHTML = sub.visible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
-
-      btnOjo.addEventListener('click', () => {
-        if (!api) return;
-        sub.visible = !sub.visible;
-        if (sub.visible) {
-          api.show(sub.id);
-        } else {
-          api.hide(sub.id);
-        }
-        spanNombre.classList.toggle('oculto', !sub.visible);
-        btnOjo.classList.toggle('estado-oculto', !sub.visible);
-        btnOjo.title = sub.visible ? 'Ocultar submalla' : 'Mostrar submalla';
-        btnOjo.innerHTML = sub.visible ? SVG_OJO_ABIERTO : SVG_OJO_OCULTO;
-        actualizarEstadoOjoGlobalSubmallas();
-      });
-
-      fila.appendChild(spanNombre);
-      fila.appendChild(btnOjo);
-      contListaSubmallas.appendChild(fila);
-    });
-  }
+  btnMateriales.addEventListener('click', alternarMateriales);
 
   function renderizarListaMateriales() {
     contListaMateriales.innerHTML = '';
@@ -1107,21 +1166,19 @@
     api.setMaterial(mat);
   }
 
-  // 5. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
+  // 6. FUNCIÓN PARA CARGAR O RECARGAR CUALQUIER MODELO POR UID
   function cargarModelo(nuevoUid) {
     uidActual = nuevoUid;
     localStorage.setItem(STORAGE_KEY, nuevoUid);
 
     api = null;
+    proyeccionEnCurso = false;
     puntos = [];
     ultimaMedicion = null;
     modoMedicion = false;
-    listaSubmallas = [];
     listaMateriales = [];
-    contListaSubmallas.innerHTML = '';
     contListaMateriales.innerHTML = '';
-    cerrarAcordeones();
-    actualizarEstadoOjoGlobalSubmallas();
+    cerrarMateriales();
     actualizarEstadoOjoGlobalMateriales();
 
     btnMedir.classList.remove('activo');
@@ -1155,8 +1212,6 @@
           api.addEventListener('click', function (info) {
             if (!modoMedicion || !info || !info.position3D || !info.position2D) return;
 
-            ultimoToqueMs = Date.now();
-
             if (puntos.length >= 2) {
               puntos = [];
               ocultarGraficosSVG();
@@ -1166,7 +1221,7 @@
               pos3D: info.position3D,
               x: info.position2D[0],
               y: info.position2D[1],
-              enPantalla: true
+              visibleCamara: true
             });
 
             if (puntos.length === 2) {
@@ -1178,20 +1233,6 @@
             renderizarSVG();
             actualizarUI();
           });
-
-          api.addEventListener('camerastart', function () {
-            if (Date.now() - ultimoToqueMs < 80) return;
-
-            if (puntos.length === 1) {
-              puntos[0].enPantalla = false;
-              ocultarGraficosSVG();
-              actualizarUI();
-            } else if (puntos.length === 2) {
-              puntos = [];
-              ocultarGraficosSVG();
-              actualizarUI();
-            }
-          });
         });
       },
       error: function () {
@@ -1200,7 +1241,7 @@
     });
   }
 
-  // 6. EVENTOS DEL MODAL DE CAMBIO DE MODELO
+  // 7. EVENTOS DEL MODAL DE CAMBIO DE MODELO
   btnModelo.addEventListener('click', () => {
     inputUid.value = uidActual !== 'TU_MODEL_UID_AQUI' ? uidActual : '';
     errorUid.style.display = 'none';
@@ -1234,15 +1275,16 @@
     }
   });
 
-  // 7. CONTROLES DE MEDICIÓN
+  // 8. CONTROLES DE MEDICIÓN
   btnMedir.addEventListener('click', () => {
     if (!api) return;
     modoMedicion = !modoMedicion;
     btnMedir.classList.toggle('activo', modoMedicion);
     btnMedir.textContent = modoMedicion ? 'Midiendo...' : 'Medir';
-    btnBorrar.style.display = modoMedicion ? 'block' : 'none';
 
-    if (!modoMedicion) {
+    // Si se sale del modo medición con un punto incompleto, se cancela;
+    // si ya hay 2 puntos medidos, permanece anclado en 3D sobre el modelo.
+    if (!modoMedicion && puntos.length < 2) {
       puntos = [];
       ocultarGraficosSVG();
     }
@@ -1257,11 +1299,11 @@
   });
 
   function actualizarUI() {
+    btnBorrar.style.display = (modoMedicion || puntos.length > 0) ? 'block' : 'none';
+
     if (modoMedicion && puntos.length === 1) {
       badgeP1.style.display = 'block';
-      badgeP1.textContent = puntos[0].enPantalla
-        ? '📍 Punto P1 fijado — Toca P2 o rota el modelo'
-        : '📍 Punto P1 guardado en 3D — Toca el punto P2';
+      badgeP1.textContent = '📍 Punto P1 fijado en 3D — Rota libremente y toca P2';
     } else {
       badgeP1.style.display = 'none';
     }
@@ -1281,11 +1323,9 @@
     if (puntos.length === 0) {
       panelEstado.textContent = 'Toca el punto inicial (P1)';
     } else if (puntos.length === 1) {
-      panelEstado.textContent = puntos[0].enPantalla
-        ? 'P1 fijado — Toca el punto final (P2)'
-        : 'Vista movida (P1 sigue activo) — Toca P2';
+      panelEstado.textContent = 'P1 fijado — Toca el punto final (P2)';
     } else if (puntos.length === 2) {
-      panelEstado.textContent = 'Medición completada — Toca para medir otro punto';
+      panelEstado.textContent = 'Medición fijada en 3D — Toca para medir otro punto';
     }
   }
 
@@ -1296,7 +1336,7 @@
     return (Math.sqrt(dx * dx + dy * dy + dz * dz) * FACTOR_ESCALA).toFixed(3);
   }
 
-  // 8. DIBUJADO EN PANTALLA
+  // 9. DIBUJADO EN PANTALLA
   function posicionarPunto(els, x, y) {
     els.halo.setAttribute('cx', x);
     els.halo.setAttribute('cy', y);
@@ -1304,24 +1344,30 @@
     els.circulo.setAttribute('cy', y);
     els.centro.setAttribute('cx', x);
     els.centro.setAttribute('cy', y);
-    els.texto.setAttribute('x', x + 13);
-    els.texto.setAttribute('y', y - 10);
+    els.texto.setAttribute('x', x + (ES_MOVIL ? 18 : 13));
+    els.texto.setAttribute('y', y - (ES_MOVIL ? 14 : 10));
 
     Object.values(els).forEach(el => el.setAttribute('visibility', 'visible'));
   }
 
   function mostrarEtiquetaFlotante(cx, cy) {
-    const anchoCaja = Math.max(86, ultimaMedicion.length * 8.5 + 22);
-    const altoCaja = 28;
+    if (!ultimaMedicion) return;
+    const escala = ES_MOVIL ? 2 : 1;
+    const anchoCaja = Math.max(86 * escala, ultimaMedicion.length * 8.5 * escala + 22 * escala);
+    const altoCaja = 28 * escala;
     const xSeguro = Math.min(
-      Math.max(cx, anchoCaja / 2 + 10),
-      window.innerWidth - anchoCaja / 2 - 10
+      Math.max(cx, anchoCaja / 2 + 12),
+      window.innerWidth - anchoCaja / 2 - 12
     );
-    const ySeguro = Math.max(cy, altoCaja / 2 + 10);
+    const ySeguro = Math.min(
+      Math.max(cy, altoCaja / 2 + 12),
+      window.innerHeight - altoCaja / 2 - 12
+    );
 
     fondoEtiqueta.setAttribute('x', xSeguro - anchoCaja / 2);
     fondoEtiqueta.setAttribute('y', ySeguro - altoCaja / 2);
     fondoEtiqueta.setAttribute('width', anchoCaja);
+    fondoEtiqueta.setAttribute('height', altoCaja);
     fondoEtiqueta.setAttribute('visibility', 'visible');
 
     textoEtiqueta.setAttribute('x', xSeguro);
@@ -1330,22 +1376,42 @@
   }
 
   function renderizarSVG() {
+    if (puntos.length === 0) {
+      ocultarGraficosSVG();
+      return;
+    }
+
     if (puntos.length === 1) {
-      if (puntos[0].enPantalla) {
+      Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      [lineaBorde, lineaCota, fondoEtiqueta, textoEtiqueta].forEach(el => {
+        el.setAttribute('visibility', 'hidden');
+      });
+
+      if (puntos[0].visibleCamara) {
         posicionarPunto(p1Els, puntos[0].x, puntos[0].y);
+      } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
       }
       return;
     }
 
-    if (puntos.length === 2) {
+    if (puntos.length >= 2) {
       const p1 = puntos[0];
       const p2 = puntos[1];
 
-      posicionarPunto(p2Els, p2.x, p2.y);
-
-      if (p1.enPantalla) {
+      if (p1.visibleCamara) {
         posicionarPunto(p1Els, p1.x, p1.y);
+      } else {
+        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      }
 
+      if (p2.visibleCamara) {
+        posicionarPunto(p2Els, p2.x, p2.y);
+      } else {
+        Object.values(p2Els).forEach(el => el.setAttribute('visibility', 'hidden'));
+      }
+
+      if (p1.visibleCamara && p2.visibleCamara) {
         [lineaBorde, lineaCota].forEach(linea => {
           linea.setAttribute('x1', p1.x);
           linea.setAttribute('y1', p1.y);
@@ -1355,13 +1421,20 @@
         });
 
         const mx = (p1.x + p2.x) / 2;
-        const my = ((p1.y + p2.y) / 2) - 22;
+        const my = ((p1.y + p2.y) / 2) - (ES_MOVIL ? 34 : 22);
         mostrarEtiquetaFlotante(mx, my);
       } else {
-        Object.values(p1Els).forEach(el => el.setAttribute('visibility', 'hidden'));
         lineaBorde.setAttribute('visibility', 'hidden');
         lineaCota.setAttribute('visibility', 'hidden');
-        mostrarEtiquetaFlotante(p2.x, p2.y - 26);
+
+        if (p2.visibleCamara) {
+          mostrarEtiquetaFlotante(p2.x, p2.y - (ES_MOVIL ? 38 : 26));
+        } else if (p1.visibleCamara) {
+          mostrarEtiquetaFlotante(p1.x, p1.y - (ES_MOVIL ? 38 : 26));
+        } else {
+          fondoEtiqueta.setAttribute('visibility', 'hidden');
+          textoEtiqueta.setAttribute('visibility', 'hidden');
+        }
       }
     }
   }
